@@ -23,6 +23,9 @@ workflow. The design record is the plan in the platform's repository,
 3. **The tool never calls a provider directly**: everything is
    `object_store`, over S3, plain HTTP or memory, so the tests run every
    command over stores in memory. Every step is idempotent and resumable.
+   None of the three crates uses the platform's `basable-*` crates, by the
+   owner's decision (2026-11-07): they are the nanoservice framework, and
+   this is a library, a batch Job and a static site. Do not add them.
 4. **Nothing generated is committed** but the lockfiles. Fonts, glyphs,
    the sprite, the wasm and the site's `dist` come from the build.
 5. **Comments say why.** Errors a caller decides on are typed enums with
