@@ -1,0 +1,139 @@
+//! The lookup over the fixture through memory sources: `world` answers the
+//! zooms below the cell zoom, the right cell the ones above it, and a cell
+//! that is not there answers nothing.
+
+mod common;
+
+use std::cell::Cell as Counter;
+
+use basable_maps::{Archives, Cell, Error, Tiles};
+use bytes::Bytes;
+use common::{AMSTERDAM, Fixture, NEIGHBOUR, tile_text};
+
+/// The fixture's archives as a caller would bring them: a buffer each, and
+/// a count of how often a cell was asked for.
+struct Memory {
+    fixture: Fixture,
+    asked: Counter<u32>,
+}
+
+impl Archives for Memory {
+    type Backend = Bytes;
+
+    fn world(&self) -> Result<Bytes, Error> {
+        Ok(self.fixture.world.clone())
+    }
+
+    fn cell(&self, cell: Cell) -> Result<Option<Bytes>, Error> {
+        self.asked.set(self.asked.get() + 1);
+        Ok(self.fixture.cells.get(&cell).cloned())
+    }
+}
+
+fn open() -> Tiles<Memory> {
+    Tiles::open(Memory { fixture: Fixture::build(), asked: Counter::new(0) }).unwrap()
+}
+
+#[test]
+fn world_answers_below_the_cell_zoom() {
+    let tiles = open();
+    assert_eq!(tiles.tile(0, 0, 0).unwrap().unwrap(), tile_text(0, 0, 0));
+    assert_eq!(tiles.tile(3, 5, 2).unwrap().unwrap(), tile_text(3, 5, 2));
+    assert_eq!(tiles.tile(6, 32, 21).unwrap().unwrap(), tile_text(6, 32, 21));
+    // A tile the sparse world has nothing for.
+    assert_eq!(tiles.tile(6, 0, 0).unwrap(), None);
+    // Decompressed is the same thing when nothing was compressed.
+    assert_eq!(tiles.tile_decompressed(3, 5, 2).unwrap().unwrap(), tile_text(3, 5, 2));
+}
+
+#[test]
+fn the_right_cell_answers_from_the_cell_zoom_up() {
+    let tiles = open();
+    assert_eq!(tiles.tile(9, 262, 168).unwrap().unwrap(), tile_text(9, 262, 168));
+    assert_eq!(tiles.tile(9, 263, 168).unwrap().unwrap(), tile_text(9, 263, 168));
+    // The ancestor tiles at zooms 7 and 8 come from the first present cell
+    // under them.
+    assert_eq!(tiles.tile(8, 131, 84).unwrap().unwrap(), tile_text(8, 131, 84));
+    assert_eq!(tiles.tile(7, 65, 42).unwrap().unwrap(), tile_text(7, 65, 42));
+    // A cell the fixture does not have.
+    assert_eq!(tiles.tile(9, 0, 0).unwrap(), None);
+    // Above the cells' top zoom the fixture holds nothing (the real cells
+    // go to 14); above 14 the answer is always None.
+    assert_eq!(tiles.tile(10, 524, 336).unwrap(), None);
+    assert_eq!(tiles.tile(15, 0, 0).unwrap(), None);
+}
+
+#[test]
+fn a_cell_is_asked_for_once() {
+    let tiles = open();
+    for _ in 0..3 {
+        tiles.tile(9, 262, 168).unwrap();
+        tiles.tile(9, 1, 1).unwrap();
+    }
+    // One question per cell, present or not: AMSTERDAM and (1, 1).
+    assert_eq!(tiles.archives().asked.get(), 2);
+    tiles.forget(AMSTERDAM);
+    tiles.tile(9, 262, 168).unwrap();
+    assert_eq!(tiles.archives().asked.get(), 3);
+}
+
+#[test]
+fn a_coordinate_outside_its_zoom_is_an_error_not_a_miss() {
+    let tiles = open();
+    assert!(matches!(tiles.tile(2, 4, 0), Err(Error::Coordinate { z: 2, x: 4, y: 0 })));
+}
+
+#[test]
+fn every_tile_of_a_cell_is_in_its_archive() {
+    let tiles = open();
+    for cell in [AMSTERDAM, NEIGHBOUR] {
+        for z in 7..=9 {
+            let span = cell.span(z).unwrap();
+            for id in span.first..=span.last {
+                let c = pmtiles::TileCoord::from(pmtiles::TileId::new(id).unwrap());
+                assert_eq!(tiles.tile(c.z(), c.x(), c.y()).unwrap().unwrap(), tile_text(c.z(), c.x(), c.y()));
+            }
+        }
+    }
+}
+
+#[cfg(feature = "async")]
+mod asynchronous {
+    use super::*;
+    use basable_maps::lookup::{AsyncArchives, AsyncTiles, Blocking};
+
+    struct AsyncMemory(Fixture);
+
+    impl AsyncArchives for AsyncMemory {
+        type Backend = Blocking<Bytes>;
+
+        async fn world(&self) -> Result<Blocking<Bytes>, Error> {
+            Ok(Blocking(self.0.world.clone()))
+        }
+
+        async fn cell(&self, cell: Cell) -> Result<Option<Blocking<Bytes>>, Error> {
+            Ok(self.0.cells.get(&cell).cloned().map(Blocking))
+        }
+    }
+
+    /// Runs a future on this thread: the memory backend never waits.
+    fn block_on<F: std::future::Future>(future: F) -> F::Output {
+        use std::task::{Context, Poll, Waker};
+        let mut future = std::pin::pin!(future);
+        let mut cx = Context::from_waker(Waker::noop());
+        loop {
+            if let Poll::Ready(out) = future.as_mut().poll(&mut cx) {
+                return out;
+            }
+        }
+    }
+
+    #[test]
+    fn the_async_lookup_answers_the_same() {
+        let tiles = block_on(AsyncTiles::open(AsyncMemory(Fixture::build()))).unwrap();
+        assert_eq!(block_on(tiles.tile(3, 5, 2)).unwrap().unwrap(), tile_text(3, 5, 2));
+        assert_eq!(block_on(tiles.tile(9, 263, 168)).unwrap().unwrap(), tile_text(9, 263, 168));
+        assert_eq!(block_on(tiles.tile_decompressed(7, 65, 42)).unwrap().unwrap(), tile_text(7, 65, 42));
+        assert_eq!(block_on(tiles.tile(9, 0, 0)).unwrap(), None);
+    }
+}

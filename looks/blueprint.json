@@ -1,0 +1,17 @@
+{
+  "name": "blueprint",
+  "title": "Blueprint",
+  "dark": true,
+  "colors": {
+    "land": "#1b3b6c",
+    "water": "#122a4f",
+    "green": "#214a76",
+    "roads": "#9dbde6",
+    "buildings": "#2b5088",
+    "labels": "#dde9ff",
+    "borders": "#ffffff"
+  },
+  "border_width": 1.0,
+  "borders": { "country": true, "region": true, "county": true, "locality": false },
+  "labels": true
+}

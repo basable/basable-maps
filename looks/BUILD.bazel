@@ -1,0 +1,7 @@
+# The presets: the crate embeds them (crate/src/look.rs) and the site serves
+# them under looks/ beside the tiles, so a page may link a look.
+filegroup(
+    name = "presets",
+    srcs = glob(["*.json"]),
+    visibility = ["//visibility:public"],
+)

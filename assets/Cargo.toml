@@ -1,0 +1,21 @@
+# The asset tools, run at build and never shipped: the glyph ranges from
+# the Noto Sans faces (src/main.rs, over pbf_font_tools), and spreet, whose
+# own command line makes the sprite (MODULE.bazel names its binary). Their
+# graphs (FreeType compiled from C, resvg) stay out of the tool's image.
+[package]
+name = "basable-maps-assets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "glyphs"
+path = "src/main.rs"
+
+[dependencies]
+# Signed-distance-field glyphs from a font face, FreeType bundled.
+pbf_font_tools = { version = "=3.1.1", default-features = false, features = ["freetype"] }
+# The sprite from SVGs; here so that the hub carries its binary.
+spreet = "=0.14.0"

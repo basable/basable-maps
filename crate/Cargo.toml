@@ -1,0 +1,65 @@
+# The client library: what must be the same on every device that draws the
+# map. A member of the root workspace (../Cargo.toml). Cargo unifies a
+# crate's features across the workspace, so the tool's choices reach this
+# graph too: the only one it makes on a crate shared with this one is
+# pmtiles' `write` (twox-hash, pure Rust), so the graph stays pure Rust on
+# every target, wasm32 included. A tool dependency that would change that
+# (a TLS or a file backend on a crate the library shares) belongs in a
+# workspace of its own, as deappje's core is.
+[package]
+name = "basable-maps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The world's map as files: cell arithmetic, the manifest, a tile lookup over a byte-range trait, and a look turned into a MapLibre style."
+keywords = ["maps", "pmtiles", "maplibre", "openstreetmap"]
+categories = ["science::geo"]
+publish = false
+
+[lib]
+name = "basable_maps"
+path = "src/lib.rs"
+# cdylib for the wasm build; the plain lib for everything else. Bazel picks
+# per target (BUILD.bazel); cargo builds both on the host, which is harmless.
+crate-type = ["lib", "cdylib"]
+
+[features]
+default = []
+# The lookup over pmtiles' AsyncBackend, for a caller whose range reads are
+# futures (a browser's fetch, an HTTP client).
+async = []
+# The wasm-bindgen exports: the lookup over a JavaScript range reader and the
+# style. Implies `async`, since a browser's reads are promises. Only
+# meaningful on wasm32, where its dependencies are (below).
+wasm = ["async"]
+
+[dependencies]
+# The archive format: the tile ids, the readers over SyncBackend and
+# AsyncBackend. No default features: those pull tokio and a file backend
+# this crate never uses and wasm cannot build.
+pmtiles = { version = "=0.28.0", default-features = false }
+# What pmtiles hands back from a backend, and what a caller hands in.
+bytes = "=1.12.1"
+# The manifest, the shards, a look and the style are JSON documents.
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+
+# The wasm build's dependencies, by target rather than optional, so that
+# crate_universe's resolution of this manifest carries them for wasm32 and
+# nothing else. wasm-bindgen is pinned to the version of the CLI that
+# rules_rust_wasm_bindgen 0.74 runs (MODULE.bazel): the glue's format must
+# match exactly. js-sys and wasm-bindgen-futures pin that wasm-bindgen, so
+# they move with it.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.121"
+js-sys = "=0.3.98"
+wasm-bindgen-futures = "=0.4.71"
+# pmtiles' AsyncBackend wants Send futures; a browser's are not, and a
+# browser has one thread. send_wrapper says so to the type system and panics
+# if the value ever crosses a thread.
+send_wrapper = { version = "=0.6.0", features = ["futures"] }
+
+[dev-dependencies]
+# The tests build their fixture archive with pmtiles' own writer.
+pmtiles = { version = "=0.28.0", default-features = false, features = ["write"] }

@@ -1,0 +1,38 @@
+# The publishing tool: mirrors a planet build into the private bucket, cuts
+# `world` and the cells into the public one, writes the manifest, moves the
+# pointer, prunes. Runs as the Job in k8s/ with the bucket's key from the
+# `object-storage` Secret; nothing else ever writes to the bucket.
+[package]
+name = "basable-maps-tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "basable-maps-tool"
+path = "src/main.rs"
+
+[dependencies]
+# The grid, the keys and the manifest documents: the crate every client
+# uses, so the tool writes exactly what they read. Under Bazel the
+# dependency is the //crate target (BUILD.bazel); the path is for cargo.
+basable-maps = { path = "../crate" }
+# The writer for the cells; the reader is the tool's own (archive.rs), since
+# a cut walks directories by tile-id span, which pmtiles' readers do not
+# expose.
+pmtiles = { version = "=0.28.0", default-features = false, features = ["write"] }
+# One client for S3 (the buckets, through the platform's AWS_* variables),
+# plain HTTP (a planet build by range request) and memory (the tests).
+object_store = { version = "=0.14.2", default-features = false, features = ["aws", "http"] }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-thread", "macros", "fs", "io-util"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
+bytes = "=1.12.1"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+# The archives' hashes in the manifest.
+sha2 = "=0.10.9"
+# A build's directories are gzip; zlib-rs is the pure-Rust backend pmtiles
+# itself uses.
+flate2 = { version = "=1.1.11", default-features = false, features = ["zlib-rs"] }

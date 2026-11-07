@@ -1,0 +1,14 @@
+# The glyph tool, run by fonts/BUILD.bazel at build. spreet's binary comes
+# from the hub itself (MODULE.bazel), run by icons/BUILD.bazel.
+load("@crates//:defs.bzl", "aliases", "all_crate_deps")
+load("@rules_rust//rust:defs.bzl", "rust_binary")
+
+exports_files(["Cargo.toml"], visibility = ["//visibility:public"])
+
+rust_binary(
+    name = "glyphs",
+    srcs = ["src/main.rs"],
+    aliases = aliases(),
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(normal = True),
+)

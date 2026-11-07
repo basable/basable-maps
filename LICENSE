@@ -1,0 +1,14 @@
+basable-maps is licensed under either of
+
+  * Apache License, Version 2.0 (LICENSE-APACHE)
+  * MIT license (LICENSE-MIT)
+
+at your option, like the Rust crates it is built on.
+
+The map data is a different thing from this code. The tiles are a produced
+work of the OpenStreetMap database, published under the Open Database License
+(ODbL, https://opendatacommons.org/licenses/odbl/); every map drawn from them
+must say "© OpenStreetMap" (https://www.openstreetmap.org/copyright). The tile
+schema is the Protomaps basemap, whose design is CC0 and whose generator is
+BSD-3-Clause. The fonts are Noto Sans under the SIL Open Font License 1.1, and
+MapLibre GL JS, which the site bundles, is BSD-3-Clause.

@@ -1,0 +1,17 @@
+{
+  "name": "paper",
+  "title": "Paper",
+  "dark": false,
+  "colors": {
+    "land": "#f4ead3",
+    "water": "#cdd8cc",
+    "green": "#e0e2c0",
+    "roads": "#eadfc4",
+    "buildings": "#dfd0b1",
+    "labels": "#5a4634",
+    "borders": "#a98f6c"
+  },
+  "border_width": 1.2,
+  "borders": { "country": true, "region": true, "county": false, "locality": false },
+  "labels": true
+}

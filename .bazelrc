@@ -1,0 +1,28 @@
+# Local caches (the CI restores and saves both).
+build --disk_cache=~/.cache/bazel-disk
+build --repository_cache=~/.cache/bazel-repo
+
+# Reproducible builds.
+build --incompatible_strict_action_env
+build --show_timestamps
+build --color=yes
+
+# Rust: one edition for the workspace; pipelined compilation for speed.
+build --@rules_rust//rust/settings:pipelined_compilation=True
+build --@rules_rust//rust/settings:experimental_use_cc_common_link=False
+
+# clippy runs under `bazel test` through the rules_rust aspect, as a gate.
+build --aspects=@rules_rust//rust:defs.bzl%rust_clippy_aspect
+build --output_groups=+clippy_checks
+build --@rules_rust//rust/settings:clippy_flags=-Dwarnings
+
+# Tests.
+test --test_output=errors
+test --test_summary=detailed
+
+# --config=ci: what the workflow runs. Optimised, no debug info, one graph
+# for tests AND the image so nothing is compiled twice.
+build:ci --compilation_mode=opt
+build:ci --@rules_rust//rust/settings:extra_rustc_flags=-Cdebuginfo=0
+build:ci --jobs=4
+build:ci --local_resources=cpu=HOST_CPUS

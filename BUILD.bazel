@@ -1,0 +1,23 @@
+# Root package: the one push target the CI runs, and the files the hubs read.
+load("@rules_multirun//:defs.bzl", "multirun")
+
+exports_files(
+    [
+        "Cargo.toml",
+        "Cargo.lock",
+        "Cargo.Bazel.lock",
+        "LICENSE",
+        "LICENSE-MIT",
+        "LICENSE-APACHE",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# `bazel run //:push -- --tag <sha>` pushes every image the deployment
+# references: the tool's. The site is no image: the workflow uploads it as
+# the `static` artifact and the platform serves it from the public bucket.
+multirun(
+    name = "push",
+    commands = ["//tool:tool_push"],
+    visibility = ["//visibility:public"],
+)

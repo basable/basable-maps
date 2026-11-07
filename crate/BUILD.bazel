@@ -1,0 +1,84 @@
+# The crate: the host library and its tests build in `bazel test //...`;
+# the wasm build (the site's) comes with //site.
+load("@crates//:defs.bzl", "aliases", "all_crate_deps")
+load("@rules_rust//rust:defs.bzl", "rust_library", "rust_shared_library", "rust_test")
+load("@rules_rust_wasm_bindgen//:defs.bzl", "rust_wasm_bindgen")
+
+exports_files(["Cargo.toml"], visibility = ["//visibility:public"])
+
+# The presets travel inside the crate (src/look.rs includes them).
+PRESETS = ["//looks:presets"]
+
+rust_library(
+    name = "basable_maps",
+    srcs = glob(["src/**/*.rs"]),
+    aliases = aliases(),
+    compile_data = PRESETS,
+    crate_features = ["async"],
+    crate_name = "basable_maps",
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(normal = True),
+)
+
+# The unit tests inside src/.
+rust_test(
+    name = "basable_maps_test",
+    crate = ":basable_maps",
+    deps = all_crate_deps(normal_dev = True),
+)
+
+# The integration tests under tests/: the fixture world and the lookup over
+# it, and the golden style.
+rust_test(
+    name = "lookup_test",
+    srcs = [
+        "tests/common/mod.rs",
+        "tests/lookup.rs",
+    ],
+    aliases = aliases(),
+    crate_features = ["async"],
+    crate_root = "tests/lookup.rs",
+    deps = [":basable_maps"] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test(
+    name = "style_test",
+    srcs = ["tests/style.rs"],
+    aliases = aliases(),
+    compile_data = ["tests/golden/default.json"],
+    crate_root = "tests/style.rs",
+    deps = [":basable_maps"] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+# The browser's build: a cdylib for wasm32 (rust_wasm_bindgen transitions
+# it) with wasm-bindgen's JavaScript glue beside it, which the site copies
+# in. Building it is the proof that every dependency has a wasm build.
+rust_shared_library(
+    name = "basable_maps_cdylib",
+    srcs = glob(["src/**/*.rs"]),
+    aliases = aliases(),
+    compile_data = PRESETS,
+    # Bazel lists features literally: `wasm` implies `async` in Cargo only.
+    crate_features = [
+        "async",
+        "wasm",
+    ],
+    crate_name = "basable_maps",
+    target_compatible_with = ["@platforms//cpu:wasm32"],
+    deps = all_crate_deps(normal = True),
+)
+
+rust_wasm_bindgen(
+    name = "basable_maps_wasm",
+    # The glue's file name, what the site imports (site/app.js).
+    out_name = "basable_maps",
+    target = "web",
+    visibility = ["//visibility:public"],
+    wasm_file = ":basable_maps_cdylib",
+)

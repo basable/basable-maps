@@ -1,0 +1,17 @@
+{
+  "name": "light",
+  "title": "Light",
+  "dark": false,
+  "colors": {
+    "land": "#f3f0e8",
+    "water": "#a9cbe3",
+    "green": "#cde3bf",
+    "roads": "#ffffff",
+    "buildings": "#e0d9cc",
+    "labels": "#3a3a3a",
+    "borders": "#9a8bb8"
+  },
+  "border_width": 1.0,
+  "borders": { "country": true, "region": true, "county": false, "locality": false },
+  "labels": true
+}

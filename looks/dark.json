@@ -1,0 +1,17 @@
+{
+  "name": "dark",
+  "title": "Dark",
+  "dark": true,
+  "colors": {
+    "land": "#202226",
+    "water": "#101c2b",
+    "green": "#253329",
+    "roads": "#3d424b",
+    "buildings": "#2b2e34",
+    "labels": "#d6d6da",
+    "borders": "#7e8392"
+  },
+  "border_width": 1.0,
+  "borders": { "country": true, "region": true, "county": false, "locality": false },
+  "labels": true
+}
