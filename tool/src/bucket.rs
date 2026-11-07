@@ -50,7 +50,9 @@ pub fn http_source(url: &str) -> Result<(Arc<dyn ObjectStore>, Path), BoxError> 
     if !base.starts_with("https://") && !base.starts_with("http://") {
         return Err(format!("{url} is not an http(s) URL").into());
     }
-    let store = HttpBuilder::new().with_url(base).build()?;
+    // Plain http is for a stand-in on localhost; the builds host is https.
+    let options = object_store::ClientOptions::new().with_allow_http(true);
+    let store = HttpBuilder::new().with_url(base).with_client_options(options).build()?;
     Ok((Arc::new(store), Path::from(name)))
 }
 

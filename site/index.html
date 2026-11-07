@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Basable Maps</title>
+  <meta name="description" content="The world's map as files, hosted once on Basable, drawn and styled on your device. OpenStreetMap data, no tile server, no key, no tracking.">
+  <meta name="theme-color" content="#2f6f8f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6f8f'/%3E%3Cpath d='M7 23 13 9l5 9 3-5 4 10z' fill='%23f3f0e8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor" opacity=".9"/><path d="M7 23 13 9l5 9 3-5 4 10z" fill="var(--background)"/></svg>
+      <span>Basable Maps</span>
+    </a>
+    <p class="tagline">The world's map as files. Drawn and styled on your device, from OpenStreetMap, with no tile server, no key and no tracking.</p>
+    <nav>
+      <a href="#use">Use it</a>
+      <a href="#about">What it is</a>
+    </nav>
+  </header>
+
+  <main class="stage">
+    <div id="map" class="map" role="application" aria-label="An interactive map"></div>
+
+    <aside class="panel" aria-label="The look editor">
+      <h2>The look</h2>
+      <p class="hint">A look is data: a preset and what you change. Nothing leaves your browser; the map redraws from the same tiles.</p>
+
+      <label class="field">
+        <span>Preset</span>
+        <select id="preset"></select>
+      </label>
+
+      <div class="swatches" id="colors"></div>
+
+      <label class="field">
+        <span>Border width <output id="border-width-out">1.0</output></span>
+        <input id="border-width" type="range" min="0" max="5" step="0.1" value="1">
+      </label>
+
+      <fieldset class="switches">
+        <legend>Borders</legend>
+        <label><input type="checkbox" data-border="country"> Country</label>
+        <label><input type="checkbox" data-border="region"> Region</label>
+        <label><input type="checkbox" data-border="county"> County</label>
+        <label><input type="checkbox" data-border="locality"> Locality</label>
+      </fieldset>
+
+      <label class="switch"><input type="checkbox" id="labels"> Labels</label>
+
+      <details class="look-json">
+        <summary>This look as JSON</summary>
+        <pre id="look-json"></pre>
+        <button type="button" id="copy-look">Copy</button>
+        <button type="button" id="reset-look">Reset to preset</button>
+      </details>
+
+      <p class="status" id="status" aria-live="polite"></p>
+    </aside>
+  </main>
+
+  <section class="prose" id="use">
+    <h2>Use it</h2>
+    <p>Everything a map needs is under one address, <code id="maps-address">the maps bucket</code>: the tiles, the fonts, the icons and the ready looks. Reading is open. Every map drawn from these tiles says <strong>© OpenStreetMap</strong>.</p>
+    <h3>In a web page</h3>
+    <pre><code>import { Map, addProtocol } from "maplibre-gl";
+import init, { Maps, styleFor } from "basable-maps";   // the crate's wasm build
+
+await init();
+const maps = await Maps.open(build, read);   // build from tiles/current.json; read = (key, offset, length) =&gt; Promise&lt;Uint8Array | null&gt;
+addProtocol("basable", async ({ url }) =&gt; {
+  const [, z, x, y] = url.match(/^basable:\/\/tiles\/(\d+)\/(\d+)\/(\d+)$/);
+  const data = await maps.tile(+z, +x, +y);
+  return { data: data ? data.buffer : new ArrayBuffer(0) };
+});
+new Map({ container: "map", style: JSON.parse(styleFor(JSON.stringify(look), MAPS)) });</code></pre>
+    <h3>In an app</h3>
+    <p>The <code>basable-maps</code> crate: <code>Cell::containing(lon, lat)</code> names the cell to keep, the shard says what it weighs and hashes, <code>Tiles::open(archives).tile(z, x, y)</code> answers MapLibre Native from kept files or a range-reading source, and <code>style_for(look, maps)</code> is the same style document on every platform.</p>
+    <h3>The ready looks</h3>
+    <p id="preset-links"></p>
+  </section>
+
+  <section class="prose" id="about">
+    <h2>What it is</h2>
+    <p>One <code>world</code> archive holds zooms 0 to 6 of the planet. A fixed grid of 262,144 zoom-9 cells holds zooms 7 to 14, one PMTiles archive each, and a manifest sharded by zoom-6 tile says what every cell weighs. A coordinate names its cell, so nobody keeps a list of regions. A browser reads a cell by byte range; a phone keeps the cells it needs and draws offline. No process answers a tile request: the bucket serves the bytes a client asks for.</p>
+    <p>The data is OpenStreetMap as the Protomaps basemap (schema version 4), taken from a published planet build each month. The design is a look: colours, the border width, which border levels show, labels on or off. It costs no tiles and no server, because the tiles are drawn on the device.</p>
+    <p>What the host learns: a browser that reads live is seen by the bucket's host as an address asking for byte ranges of a cell, with no account, cookie or log kept. A phone that keeps cells is seen fetching a cell, about a hundred kilometres across, once per build.</p>
+  </section>
+
+  <footer class="foot">
+    <p>Map data © OpenStreetMap contributors, ODbL. Tile schema: Protomaps basemap (design CC0, code BSD-3). Fonts: Noto Sans, OFL 1.1. Renderer: MapLibre GL JS, BSD-3. This site's code: MIT or Apache-2.0.</p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

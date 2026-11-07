@@ -1,0 +1,182 @@
+/* The tokens first; everything below uses only them. The page's chrome
+   follows the look's own light or dark, set by app.js on <html>. */
+:root {
+  --background: oklch(0.985 0.006 80);
+  --foreground: oklch(0.24 0.02 250);
+  --muted: oklch(0.95 0.008 80);
+  --muted-foreground: oklch(0.5 0.02 250);
+  --primary: oklch(0.52 0.1 230);
+  --primary-foreground: oklch(0.99 0.005 80);
+  --border: oklch(0.88 0.01 80);
+  --panel: color-mix(in oklch, var(--background) 86%, transparent);
+  --radius: 0.75rem;
+  --font-sans: ui-sans-serif, system-ui, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+:root[data-theme="dark"] {
+  --background: oklch(0.2 0.015 250);
+  --foreground: oklch(0.93 0.01 80);
+  --muted: oklch(0.26 0.015 250);
+  --muted-foreground: oklch(0.72 0.015 250);
+  --primary: oklch(0.75 0.1 230);
+  --primary-foreground: oklch(0.18 0.02 250);
+  --border: oklch(0.32 0.015 250);
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--primary); }
+
+code, pre { font-family: var(--font-mono); font-size: 0.875em; }
+
+pre {
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* The header: brand, one sentence, two links. */
+.top {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  padding: 0.75rem clamp(1rem, 3vw, 2rem);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--primary);
+  font-weight: 650;
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.tagline { margin: 0; color: var(--muted-foreground); text-wrap: balance; }
+
+.top nav { display: flex; gap: 1rem; }
+.top nav a { text-decoration: none; font-weight: 500; }
+.top nav a:hover { text-decoration: underline; }
+
+/* The stage: the map with the panel floating over it. */
+.stage {
+  position: relative;
+  height: min(78vh, 56rem);
+  min-height: 24rem;
+}
+
+.map { position: absolute; inset: 0; }
+
+.panel {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: min(20rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: 1rem 1.1rem;
+  background: var(--panel);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 16px 48px -24px oklch(0 0 0 / 0.5);
+}
+
+.panel h2 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.hint { margin: 0 0 0.75rem; color: var(--muted-foreground); font-size: 0.85rem; }
+
+.field { display: block; margin: 0.6rem 0; }
+.field > span { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.25rem; }
+
+select, input[type="range"], button {
+  font: inherit;
+  width: 100%;
+  color: var(--foreground);
+  accent-color: var(--primary);
+}
+
+select {
+  padding: 0.4rem 0.5rem;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 4px);
+}
+
+/* The seven colours, each a swatch with its name. */
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin: 0.6rem 0; }
+.swatch { display: grid; justify-items: center; gap: 0.2rem; font-size: 0.7rem; color: var(--muted-foreground); }
+.swatch input[type="color"] {
+  width: 100%;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 6px);
+  background: none;
+  cursor: pointer;
+}
+
+.switches { border: 1px solid var(--border); border-radius: calc(var(--radius) - 4px); padding: 0.4rem 0.7rem 0.6rem; margin: 0.6rem 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 0.5rem; }
+.switches legend { font-size: 0.85rem; font-weight: 500; padding: 0 0.25rem; }
+.switches label, .switch { font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem; }
+.switches input, .switch input { width: auto; margin: 0; }
+.switch { margin: 0.6rem 0; }
+
+.look-json summary { cursor: pointer; font-size: 0.9rem; font-weight: 500; }
+.look-json pre { margin: 0.5rem 0; font-size: 0.75rem; max-height: 10rem; }
+.look-json button {
+  width: auto;
+  padding: 0.35rem 0.7rem;
+  margin-right: 0.4rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 0;
+  border-radius: calc(var(--radius) - 4px);
+  cursor: pointer;
+}
+.look-json button:hover { filter: brightness(1.08); }
+.look-json button + button { background: var(--muted); color: var(--foreground); }
+
+.status { margin: 0.75rem 0 0; font-size: 0.8rem; color: var(--muted-foreground); min-height: 1.2em; }
+.status.error { color: oklch(0.55 0.18 25); }
+
+/* The prose below the map. */
+.prose { max-width: 48rem; margin: 0 auto; padding: 3rem clamp(1rem, 3vw, 2rem) 1rem; }
+.prose h2 { font-size: 1.5rem; letter-spacing: -0.01em; margin: 0 0 0.75rem; }
+.prose h3 { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; }
+.prose p { margin: 0.5rem 0; max-width: 65ch; }
+
+.foot { max-width: 48rem; margin: 2rem auto 0; padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 0.85rem; }
+
+/* The MapLibre attribution follows the page's chrome. */
+.maplibregl-ctrl-attrib { background: var(--panel) !important; color: var(--foreground) !important; }
+.maplibregl-ctrl-attrib a { color: var(--primary) !important; }
+
+@media (max-width: 720px) {
+  .top { grid-template-columns: 1fr auto; }
+  .tagline { grid-column: 1 / -1; font-size: 0.9rem; }
+  .stage { height: 70vh; }
+  .panel { top: auto; bottom: 1rem; left: 1rem; right: 1rem; width: auto; max-height: 55%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { transition: background 200ms; }
+}

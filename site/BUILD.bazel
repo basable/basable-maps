@@ -1,0 +1,45 @@
+# The site: a static page the workflow uploads as the `static` artifact,
+# which the platform serves at / from the environment's public bucket. No
+# bundler: the page is plain HTML, CSS and an ES module; MapLibre comes from
+# its pinned npm tarball (MODULE.bazel) and the crate's lookup and style
+# from its wasm build. `bazel build //site:dist` assembles bazel-bin/site/dist
+# with index.html at its root.
+load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+
+filegroup(
+    name = "pages",
+    srcs = [
+        "app.js",
+        "config.js",
+        "index.html",
+        "styles.css",
+    ],
+)
+
+copy_to_directory(
+    name = "dist",
+    srcs = [
+        ":pages",
+        "//crate:basable_maps_wasm",
+        "@maplibre_gl//:LICENSE.txt",
+        "@maplibre_gl//:dist/maplibre-gl-worker.mjs",
+        "@maplibre_gl//:dist/maplibre-gl.css",
+        "@maplibre_gl//:dist/maplibre-gl.mjs",
+    ],
+    out = "dist",
+    # The rule leaves an empty directory for JS snippets the crate has none of.
+    exclude_srcs_patterns = ["**/snippets/**"],
+    include_external_repositories = ["*"],
+    # Paths are relative to this package once its root is stripped; the
+    # wasm's and MapLibre's land under wasm/ and vendor/.
+    replace_prefixes = {
+        "crate/basable_maps_wasm/": "wasm/",
+        "dist/": "vendor/",
+        "LICENSE.txt": "vendor/LICENSE-maplibre.txt",
+    },
+    root_paths = [
+        "site",
+        "",
+    ],
+    visibility = ["//visibility:public"],
+)
