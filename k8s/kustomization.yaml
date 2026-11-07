@@ -1,0 +1,11 @@
+# The root the workflow renders with `kustomize build --enable-helm`. Two
+# resources, both the tool's image: the Job that runs on every deploy and
+# the monthly CronJob. No Deployment, Service or HTTPRoute: nothing serves
+# a request; the bucket does, and the platform serves the site at /. The
+# Render step pins the image by name to the digest the run pushed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - job.yaml
+  - cronjob.yaml

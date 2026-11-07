@@ -1,0 +1,69 @@
+# The publish that runs on every deploy, in wave 0: the cluster is up and
+# the object-storage Secret is there (the deploy that first declares
+# storage waits for it). `run --deploy` reads PUBLIC_HOSTNAME: on a preview
+# host it uploads the assets and cuts the Netherlands from the builds host
+# (no mirror) so the tool, the manifest and the site are tested on real
+# files on every push; on live it does nothing, since the planet is the
+# CronJob's and the first publish is started by hand (README.md). The
+# plain name makes a changed image re-run it: the platform replaces an
+# immutable Job.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: publish
+  annotations:
+    basable.com/apply-wave: "0"
+spec:
+  backoffLimit: 2
+  # Preview's cells are minutes; a run that is still going after two hours
+  # is stuck on something, and the next deploy starts afresh.
+  activeDeadlineSeconds: 7200
+  template:
+    metadata:
+      labels:
+        app: publish
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: publish
+          image: registry.basable.com/project-placeholder/basable-maps
+          args: ["run", "--deploy", "--assets", "/assets"]
+          envFrom:
+            # The buckets' key: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
+            # AWS_ENDPOINT_URL_S3, AWS_REGION, S3_BUCKET, S3_PUBLIC_BUCKET.
+            - secretRef:
+                name: object-storage
+          env:
+            # Which environment this is: the platform fills the hostname
+            # in, and a preview host names itself.
+            - name: PUBLIC_HOSTNAME
+              value: TENANT_DOMAIN_PLACEHOLDER
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
+          # A cell is held in memory while it is assembled (tens of MiB);
+          # the mirror holds one 64 MiB part. CPU is for hashing and the
+          # directories' gzip, and may burst.
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 2Gi

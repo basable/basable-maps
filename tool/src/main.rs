@@ -13,11 +13,13 @@
 //! ```
 //!
 //! `run` is one publish: the assets, mirror, cut, manifest, publish,
-//! prune. With no build it takes the newest one the builds host has.
-//! `--deploy` is what the Job in k8s/ runs on every deploy: on preview
-//! (PUBLIC_HOSTNAME names a preview host) the Netherlands straight from
-//! the builds host, no mirror; on live nothing, since the planet is the
-//! monthly CronJob's and the first publish is started by hand.
+//! prune. With no build it takes the newest one the builds host has. On a
+//! preview host (PUBLIC_HOSTNAME, filled in by the platform) it limits
+//! itself to the Netherlands straight from the builds host, no mirror,
+//! unless --bbox or --shards say otherwise. `--deploy` is what the Job in
+//! k8s/ runs on every deploy: the same on preview; on live nothing, since
+//! the planet is the monthly CronJob's and the first publish is started
+//! by hand (README.md).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -131,14 +133,19 @@ async fn run(args: impl Iterator<Item = String>) -> Result<(), BoxError> {
         }
         "run" => {
             let mut args = args;
-            if args.flags.contains_key("deploy") {
-                let host = std::env::var("PUBLIC_HOSTNAME").unwrap_or_default();
-                if !host.contains(".preview.") {
-                    println!("run --deploy on {host:?}: not a preview host, so nothing to do here; the CronJob publishes the planet");
-                    return Ok(());
-                }
+            // The environment, from the hostname the platform fills in: a
+            // preview publishes the Netherlands straight from the builds
+            // host, every time; live publishes the planet from its mirror,
+            // monthly, and nothing at deploy.
+            let host = std::env::var("PUBLIC_HOSTNAME").unwrap_or_default();
+            let preview = host.contains(".preview.");
+            if args.flags.contains_key("deploy") && !preview {
+                println!("run --deploy on {host:?}: not a preview host, so nothing to do here; the CronJob publishes the planet");
+                return Ok(());
+            }
+            if preview && !args.flags.contains_key("bbox") && !args.flags.contains_key("shards") {
                 args.flags.insert("no-mirror".into(), "true".into());
-                args.flags.entry("bbox".into()).or_insert_with(|| PREVIEW_BBOX.to_owned());
+                args.flags.insert("bbox".into(), PREVIEW_BBOX.to_owned());
             }
             let args = args;
             let buckets = Buckets::from_env()?;

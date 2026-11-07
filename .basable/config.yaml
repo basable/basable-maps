@@ -1,0 +1,27 @@
+apiVersion: basable.com/v1
+kind: TenantConfig
+
+# A virtual-cluster environment at the platform's smallest size, not a
+# static one: the site alone would be static, but publishing writes to the
+# bucket, and only a cluster holds the bucket's key (the object-storage
+# Secret the Job reads). objectStorage gives each environment its private
+# bucket (the mirrored build) and its public one (tiles/, fonts/, icons/,
+# looks/, and the site the platform serves at /).
+spec:
+  environments:
+    preview:
+      virtual-cluster:
+        cpu: "2000m"
+        memory: "4Gi"
+        storage: "10Gi"
+        maxPods: 30
+      objectStorage: {}
+    live:
+      virtual-cluster:
+        cpu: "2000m"
+        memory: "4Gi"
+        storage: "10Gi"
+        maxPods: 30
+      objectStorage: {}
+      alerts:
+        email: {enabled: true}

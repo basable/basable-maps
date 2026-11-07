@@ -1,0 +1,66 @@
+# The monthly publish: `run` takes the newest planet build, uploads the
+# assets, mirrors the build into the private bucket, cuts world and every
+# cell into the public one, writes the manifest, moves current.json last
+# and prunes every build but the current and the previous. On a preview
+# host `run` limits itself to the Netherlands without a mirror, as the
+# deploy Job does. Resumable: a run that died continues from the parts and
+# cells that are there, so the Job may retry.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: publish-monthly
+  annotations:
+    basable.com/apply-wave: "0"
+spec:
+  # 03:00 UTC on the first of the month.
+  schedule: "0 3 1 * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      # The planet is hours: the mirror of 130 GiB, then 262,144 cells.
+      activeDeadlineSeconds: 172800
+      template:
+        metadata:
+          labels:
+            app: publish-monthly
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: publish
+              image: registry.basable.com/project-placeholder/basable-maps
+              args: ["run", "--assets", "/assets"]
+              envFrom:
+                - secretRef:
+                    name: object-storage
+              env:
+                - name: PUBLIC_HOSTNAME
+                  value: TENANT_DOMAIN_PLACEHOLDER
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: scratch
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 1Gi
+                limits:
+                  cpu: 1000m
+                  memory: 1Gi
+          volumes:
+            - name: scratch
+              emptyDir:
+                sizeLimit: 2Gi
