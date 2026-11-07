@@ -2,7 +2,7 @@
   "binary_crates": [
     "spreet 0.14.0"
   ],
-  "checksum": "62d0175aa4eae7e96e71bf11d755e49769fd3cb08846353e235ae6f3d53347d5",
+  "checksum": "bf0f70dfdc730a787a0296d706deeb624294c7d94014bdd84629d7af85bbcc58",
   "conditions": {
     "aarch64-apple-darwin": [
       "aarch64-apple-darwin"
@@ -968,6 +968,7 @@
         ],
         "edition": "2024"
       },
+      "library_target_name": "basable_maps_tool",
       "license": "MIT OR Apache-2.0",
       "license_ids": [
         "Apache-2.0",
@@ -975,7 +976,14 @@
       ],
       "name": "basable-maps-tool",
       "repository": null,
-      "targets": [],
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "basable_maps_tool",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
       "version": "0.1.0"
     },
     "base64 0.23.1": {

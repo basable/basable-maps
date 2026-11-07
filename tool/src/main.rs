@@ -1,1 +1,244 @@
-fn main() {}
+//! The command line. One small parser of its own: six commands and a
+//! handful of flags do not need a dependency.
+//!
+//! ```text
+//! basable-maps-tool measure  [--source URL|private:KEY] [--cell-zoom 9] [--top-zoom 14] [name=lon,lat ...]
+//! basable-maps-tool mirror   --build YYYYMMDD [--url URL]
+//! basable-maps-tool cut      --build YYYYMMDD [--source URL|private:KEY] [--bbox w,s,e,n | --shards x/y,...] [--jobs 4]
+//! basable-maps-tool manifest --build YYYYMMDD
+//! basable-maps-tool publish  --build YYYYMMDD
+//! basable-maps-tool prune
+//! basable-maps-tool run      [--build YYYYMMDD | --latest] [--bbox ...| --shards ...] [--jobs 4] [--no-mirror]
+//! ```
+//!
+//! `run` is one publish: mirror, cut, manifest, publish, prune. With no
+//! build it takes the newest one the builds host has.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use basable_maps_tool::archive::Archive;
+use basable_maps_tool::bucket::{Buckets, http_source};
+use basable_maps_tool::cut::{Selection, cut};
+use basable_maps_tool::manifest::write_manifest;
+use basable_maps_tool::measure::{Place, measure, spike_places};
+use basable_maps_tool::mirror::{PART_SIZE, mirror, mirror_key};
+use basable_maps_tool::prune::prune;
+use basable_maps_tool::publish::publish;
+use basable_maps_tool::BoxError;
+use object_store::path::Path;
+use object_store::{ObjectStore, ObjectStoreExt};
+
+/// Where the daily builds are. The user agent names us to its host.
+const BUILDS_URL: &str = "https://build.protomaps.com";
+
+struct Args {
+    command: String,
+    flags: HashMap<String, String>,
+    rest: Vec<String>,
+}
+
+fn parse(args: impl Iterator<Item = String>) -> Result<Args, BoxError> {
+    let mut args = args.peekable();
+    let command = args.next().ok_or(USAGE)?;
+    let mut flags = HashMap::new();
+    let mut rest = Vec::new();
+    while let Some(arg) = args.next() {
+        if let Some(name) = arg.strip_prefix("--") {
+            let value = match name {
+                "latest" | "no-mirror" => "true".to_owned(),
+                _ => args.next().ok_or_else(|| format!("--{name} takes a value"))?,
+            };
+            flags.insert(name.to_owned(), value);
+        } else {
+            rest.push(arg);
+        }
+    }
+    Ok(Args { command, flags, rest })
+}
+
+const USAGE: &str = "usage: basable-maps-tool measure|mirror|cut|manifest|publish|prune|run [flags]; see src/main.rs";
+
+fn main() {
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio");
+    if let Err(e) = runtime.block_on(run(std::env::args().skip(1))) {
+        eprintln!("error: {e}");
+        std::process::exit(1);
+    }
+}
+
+async fn run(args: impl Iterator<Item = String>) -> Result<(), BoxError> {
+    let args = parse(args)?;
+    let build = args.flags.get("build").cloned();
+    let builds_url = std::env::var("BUILDS_URL").unwrap_or_else(|_| BUILDS_URL.to_owned());
+    match args.command.as_str() {
+        "measure" => {
+            let (store, path) = source(&args, build.as_deref())?;
+            let archive = Archive::open(store, path).await?;
+            let cell_zoom = flag(&args, "cell-zoom", basable_maps::CELL_ZOOM)?;
+            let top_zoom = flag(&args, "top-zoom", basable_maps::CELL_MAX_ZOOM)?;
+            let places = if args.rest.is_empty() {
+                spike_places()
+            } else {
+                args.rest.iter().map(|p| Place::parse(p)).collect::<Result<_, _>>()?
+            };
+            measure(&archive, cell_zoom, top_zoom, &places).await
+        }
+        "mirror" => {
+            let build = build.ok_or("--build YYYYMMDD")?;
+            let url = args.flags.get("url").cloned().unwrap_or_else(|| build_url(&builds_url, &build));
+            let (store, path) = http_source(&url)?;
+            let buckets = Buckets::from_env()?;
+            mirror(store, &path, buckets.private, &mirror_key(&build), PART_SIZE).await?;
+            Ok(())
+        }
+        "cut" => {
+            let build = build.ok_or("--build YYYYMMDD")?;
+            let (store, path) = source(&args, Some(&build))?;
+            let buckets = Buckets::from_env()?;
+            let archive = Arc::new(Archive::open(store, path).await?);
+            let public = Arc::clone(&buckets.public) as Arc<dyn ObjectStore>;
+            cut(archive, public, &build, &selection(&args)?, flag(&args, "jobs", 4)?).await?;
+            Ok(())
+        }
+        "manifest" => {
+            let build = build.ok_or("--build YYYYMMDD")?;
+            write_manifest(&*Buckets::from_env()?.public, &build).await?;
+            Ok(())
+        }
+        "publish" => {
+            let build = build.ok_or("--build YYYYMMDD")?;
+            publish(&*Buckets::from_env()?.public, &build).await?;
+            Ok(())
+        }
+        "prune" => {
+            prune(&Buckets::from_env()?).await?;
+            Ok(())
+        }
+        "run" => {
+            let buckets = Buckets::from_env()?;
+            let build = match build {
+                Some(b) => b,
+                None => latest_build(&builds_url).await?,
+            };
+            let url = build_url(&builds_url, &build);
+            let (store, path): (Arc<dyn ObjectStore>, Path) = if args.flags.contains_key("no-mirror") {
+                // Preview's few cells straight from the host: a mirror of
+                // 130 GiB for a handful of cells is the wrong trade.
+                http_source(&url)?
+            } else {
+                let (http, path) = http_source(&url)?;
+                let key = mirror_key(&build);
+                mirror(http, &path, Arc::clone(&buckets.private), &key, PART_SIZE).await?;
+                (Arc::clone(&buckets.private) as Arc<dyn ObjectStore>, Path::from(key))
+            };
+            let archive = Arc::new(Archive::open(store, path).await?);
+            let public = Arc::clone(&buckets.public) as Arc<dyn ObjectStore>;
+            cut(archive, public, &build, &selection(&args)?, flag(&args, "jobs", 4)?).await?;
+            write_manifest(&*buckets.public, &build).await?;
+            publish(&*buckets.public, &build).await?;
+            prune(&buckets).await?;
+            Ok(())
+        }
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn flag<T: std::str::FromStr>(args: &Args, name: &str, default: T) -> Result<T, BoxError>
+where
+    T::Err: std::fmt::Display,
+{
+    match args.flags.get(name) {
+        Some(v) => v.parse().map_err(|e| format!("--{name}: {e}").into()),
+        None => Ok(default),
+    }
+}
+
+fn selection(args: &Args) -> Result<Selection, BoxError> {
+    match (args.flags.get("bbox"), args.flags.get("shards")) {
+        (Some(b), None) => Selection::parse_bbox(b),
+        (None, Some(s)) => Selection::parse_shards(s),
+        (None, None) => Ok(Selection::All),
+        (Some(_), Some(_)) => Err("--bbox or --shards, not both".into()),
+    }
+}
+
+fn build_url(builds_url: &str, build: &str) -> String {
+    format!("{}/{build}.pmtiles", builds_url.trim_end_matches('/'))
+}
+
+/// `--source`: an http(s) URL, or `private:<key>` for an object in the
+/// private bucket. Without it, the build's mirrored copy.
+fn source(args: &Args, build: Option<&str>) -> Result<(Arc<dyn ObjectStore>, Path), BoxError> {
+    let spec = match args.flags.get("source") {
+        Some(s) => s.clone(),
+        None => match build {
+            Some(b) => format!("private:{}", mirror_key(b)),
+            None => return Err("--source URL, or --build for its mirrored copy".into()),
+        },
+    };
+    if let Some(key) = spec.strip_prefix("private:") {
+        let buckets = Buckets::from_env()?;
+        return Ok((Arc::clone(&buckets.private) as Arc<dyn ObjectStore>, Path::from(key)));
+    }
+    http_source(&spec)
+}
+
+/// The newest build the host has: today's, or the first found going back
+/// a fortnight. Builds are named `YYYYMMDD.pmtiles`.
+async fn latest_build(builds_url: &str) -> Result<String, BoxError> {
+    let today = days_since_epoch(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs());
+    for back in 0..14 {
+        let build = civil(today - back);
+        let (store, path) = http_source(&build_url(builds_url, &build))?;
+        if store.head(&path).await.is_ok() {
+            println!("latest build: {build}");
+            return Ok(build);
+        }
+    }
+    Err("no build in the last fortnight at the builds host".into())
+}
+
+fn days_since_epoch(secs: u64) -> i64 {
+    (secs / 86_400) as i64
+}
+
+/// `YYYYMMDD` of a day count since 1970-01-01 (Howard Hinnant's civil-from-days).
+fn civil(days: i64) -> String {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}{m:02}{d:02}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn days_become_dates() {
+        assert_eq!(civil(0), "19700101");
+        assert_eq!(civil(20_763), "20261106");
+        assert_eq!(civil(days_since_epoch(1_762_473_600)), "20251107");
+    }
+
+    #[test]
+    fn flags_and_the_rest_part_ways() {
+        let a = parse(["cut", "--build", "20261106", "--shards", "32/21", "x"].map(String::from).into_iter()).unwrap();
+        assert_eq!(a.command, "cut");
+        assert_eq!(a.flags["build"], "20261106");
+        assert_eq!(a.rest, ["x"]);
+        assert_eq!(flag(&a, "jobs", 4).unwrap(), 4);
+        assert!(matches!(selection(&a).unwrap(), Selection::Shards(_)));
+        let a = parse(["run", "--latest"].map(String::from).into_iter()).unwrap();
+        assert_eq!(a.flags["latest"], "true");
+        assert!(parse(["cut", "--build"].map(String::from).into_iter()).is_err());
+    }
+}

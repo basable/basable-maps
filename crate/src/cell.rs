@@ -36,6 +36,32 @@ pub fn tile_id(z: u8, x: u32, y: u32) -> Result<u64, Error> {
     Ok(pmtiles::TileId::from(coord).value())
 }
 
+/// The tile ids under the tile `(cell_zoom, x, y)` at zoom `z`: its one
+/// ancestor tile when `z` is below the cell zoom, the contiguous run of its
+/// own tiles when at or above it. The run is contiguous because the Hilbert
+/// curve walks an aligned square block in one go, and the smallest corner
+/// id is where it enters. The grid's own cells use [`Cell::span`]; this is
+/// for weighing another cell zoom, as spike S1 did.
+pub fn span_at(cell_zoom: u8, x: u32, y: u32, z: u8) -> Result<TileSpan, Error> {
+    if cell_zoom > pmtiles::MAX_ZOOM || x >= 1 << cell_zoom || y >= 1 << cell_zoom {
+        return Err(Error::Coordinate { z: cell_zoom, x, y });
+    }
+    if z < cell_zoom {
+        let shift = cell_zoom - z;
+        let id = tile_id(z, x >> shift, y >> shift)?;
+        return Ok(TileSpan { first: id, last: id });
+    }
+    let shift = z - cell_zoom;
+    let side = 1u64 << shift;
+    let x0 = x << shift;
+    let y0 = y << shift;
+    let x1 = x0 + (side as u32) - 1;
+    let y1 = y0 + (side as u32) - 1;
+    let corners = [tile_id(z, x0, y0)?, tile_id(z, x1, y0)?, tile_id(z, x0, y1)?, tile_id(z, x1, y1)?];
+    let first = *corners.iter().min().expect("four corners");
+    Ok(TileSpan { first, last: first + side * side - 1 })
+}
+
 /// A contiguous run of tile ids, both ends included.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TileSpan {
@@ -140,26 +166,11 @@ impl Cell {
 
     /// The tile ids this cell's archive holds at zoom `z`: its ancestor tile
     /// below the cell zoom, the contiguous run of its own tiles from it up.
-    /// The run is contiguous because the Hilbert curve walks an aligned
-    /// square block in one go; the smallest corner id is where it enters.
     pub fn span(&self, z: u8) -> Result<TileSpan, Error> {
         if !(CELL_MIN_ZOOM..=CELL_MAX_ZOOM).contains(&z) {
             return Err(Error::Coordinate { z, x: self.x, y: self.y });
         }
-        if z < CELL_ZOOM {
-            let shift = CELL_ZOOM - z;
-            let id = tile_id(z, self.x >> shift, self.y >> shift)?;
-            return Ok(TileSpan { first: id, last: id });
-        }
-        let shift = z - CELL_ZOOM;
-        let side = 1u64 << shift;
-        let x0 = self.x << shift;
-        let y0 = self.y << shift;
-        let x1 = x0 + (side as u32) - 1;
-        let y1 = y0 + (side as u32) - 1;
-        let corners = [tile_id(z, x0, y0)?, tile_id(z, x1, y0)?, tile_id(z, x0, y1)?, tile_id(z, x1, y1)?];
-        let first = *corners.iter().min().expect("four corners");
-        Ok(TileSpan { first, last: first + side * side - 1 })
+        span_at(CELL_ZOOM, self.x, self.y, z)
     }
 
     /// The manifest shard this cell is listed in.
@@ -265,6 +276,9 @@ mod tests {
         }
         let sydney = Cell { x: 471, y: 307 };
         assert_eq!(sydney.span(14).unwrap(), TileSpan { first: 288_210_261, last: 288_211_284 });
+        // Any cell zoom: a zoom-8 cell at zoom 9 is four tiles, at zoom 7 one.
+        assert_eq!(span_at(8, 131, 84, 9).unwrap(), TileSpan { first: 310_225, last: 310_228 });
+        assert_eq!(span_at(8, 131, 84, 7).unwrap(), TileSpan { first: 19_388, last: 19_388 });
         assert_eq!(sydney.span(10).unwrap().len(), 4);
         assert!(amsterdam.span(6).is_err());
         assert!(amsterdam.span(15).is_err());

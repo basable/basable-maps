@@ -36,6 +36,28 @@ rust_test(
     deps = all_crate_deps(normal_dev = True),
 )
 
+# main.rs has tests of its own (the date arithmetic, the flags).
+rust_test(
+    name = "main_test",
+    crate = ":basable-maps-tool",
+    deps = all_crate_deps(normal_dev = True),
+)
+
+# One publish over stores in memory.
+rust_test(
+    name = "publish_test",
+    srcs = ["tests/publish.rs"],
+    aliases = aliases(),
+    crate_root = "tests/publish.rs",
+    deps = [
+        ":tool",
+        "//crate:basable_maps",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
 image(
     name = "tool",
     base = "@distroless_cc_linux_amd64",
