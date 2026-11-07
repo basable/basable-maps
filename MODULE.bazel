@@ -13,6 +13,7 @@ module(
 )
 
 bazel_dep(name = "rules_rust", version = "0.74.0")
+
 # The crate's build for the browser: wasm32 plus wasm-bindgen's glue.
 bazel_dep(name = "rules_rust_wasm_bindgen", version = "0.74.0")
 bazel_dep(name = "rules_oci", version = "2.3.0")
@@ -69,7 +70,6 @@ crate.annotation(
     gen_binaries = ["spreet"],
     repositories = ["crates"],
 )
-
 use_repo(crate, "crates")
 
 # --- Vendored files, pinned by hash -----------------------------------------

@@ -137,3 +137,32 @@ mod asynchronous {
         assert_eq!(block_on(tiles.tile(9, 0, 0)).unwrap(), None);
     }
 }
+
+/// The README's app example: cells kept as files, opened as `std::fs::File`.
+#[test]
+fn kept_files_answer_too() {
+    struct Kept {
+        dir: std::path::PathBuf,
+    }
+    impl Archives for Kept {
+        type Backend = std::fs::File;
+        fn world(&self) -> Result<std::fs::File, Error> {
+            Ok(std::fs::File::open(self.dir.join("world.pmtiles"))?)
+        }
+        fn cell(&self, cell: Cell) -> Result<Option<std::fs::File>, Error> {
+            Ok(std::fs::File::open(self.dir.join(format!("{}-{}.pmtiles", cell.x, cell.y))).ok())
+        }
+    }
+    let fixture = Fixture::build();
+    let dir = std::env::temp_dir().join(format!("basable-maps-kept-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("world.pmtiles"), &fixture.world).unwrap();
+    for (cell, bytes) in &fixture.cells {
+        std::fs::write(dir.join(format!("{}-{}.pmtiles", cell.x, cell.y)), bytes).unwrap();
+    }
+    let tiles = Tiles::open(Kept { dir: dir.clone() }).unwrap();
+    assert_eq!(tiles.tile(2, 1, 3).unwrap().unwrap(), tile_text(2, 1, 3));
+    assert_eq!(tiles.tile(9, 262, 168).unwrap().unwrap(), tile_text(9, 262, 168));
+    assert_eq!(tiles.tile(9, 300, 300).unwrap(), None);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

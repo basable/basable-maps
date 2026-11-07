@@ -10,6 +10,8 @@ pub enum Error {
     Cell { x: u32, y: u32 },
     /// An archive could not be read or is not a PMTiles archive.
     Archive(pmtiles::PmtError),
+    /// A kept archive could not be opened.
+    Io(std::io::Error),
     /// A manifest, shard, look or style document that is not the JSON expected.
     Json(serde_json::Error),
     /// A look names a preset the crate does not carry.
@@ -24,6 +26,7 @@ impl fmt::Display for Error {
             Error::Coordinate { z, x, y } => write!(f, "no tile {z}/{x}/{y} in this grid"),
             Error::Cell { x, y } => write!(f, "no zoom-{} cell {x},{y}", crate::CELL_ZOOM),
             Error::Archive(e) => write!(f, "archive: {e}"),
+            Error::Io(e) => write!(f, "file: {e}"),
             Error::Json(e) => write!(f, "document: {e}"),
             Error::UnknownPreset(name) => write!(f, "no preset named {name:?}"),
             Error::Color(value) => write!(f, "{value:?} is not a #rrggbb or #rrggbbaa colour"),
@@ -35,6 +38,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Error::Archive(e) => Some(e),
+            Error::Io(e) => Some(e),
             Error::Json(e) => Some(e),
             _ => None,
         }
@@ -44,6 +48,12 @@ impl std::error::Error for Error {
 impl From<pmtiles::PmtError> for Error {
     fn from(e: pmtiles::PmtError) -> Self {
         Error::Archive(e)
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Error::Io(e)
     }
 }
 
