@@ -263,3 +263,20 @@ async fn a_mirror_copies_in_parts_and_resumes() {
     assert_eq!(mirror(Arc::clone(&source), &path, private.clone(), &key, part).await.unwrap(), size);
     assert_eq!(get(&*private, &key).await.unwrap().unwrap(), archive);
 }
+
+#[tokio::test]
+async fn the_assets_go_up_once() {
+    let dir = std::env::temp_dir().join(format!("basable-maps-assets-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("fonts/Noto Sans Regular")).unwrap();
+    std::fs::create_dir_all(dir.join("looks")).unwrap();
+    std::fs::write(dir.join("fonts/Noto Sans Regular/0-255.pbf"), b"glyphs").unwrap();
+    std::fs::write(dir.join("looks/light.json"), b"{}").unwrap();
+    let public = InMemory::new();
+    let first = basable_maps_tool::assets::upload(&public, &dir).await.unwrap();
+    assert_eq!((first.files, first.skipped), (2, 0));
+    assert_eq!(get(&public, "fonts/Noto Sans Regular/0-255.pbf").await.unwrap().unwrap(), Bytes::from_static(b"glyphs"));
+    assert_eq!(get(&public, "looks/light.json").await.unwrap().unwrap(), Bytes::from_static(b"{}"));
+    let again = basable_maps_tool::assets::upload(&public, &dir).await.unwrap();
+    assert_eq!((again.files, again.skipped), (0, 2));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

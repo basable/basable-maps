@@ -5,6 +5,7 @@
 //! request, and the tests run the same code over a store in memory.
 
 pub mod archive;
+pub mod assets;
 pub mod bucket;
 pub mod cut;
 pub mod manifest;

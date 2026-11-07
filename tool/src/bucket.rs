@@ -80,11 +80,17 @@ pub fn sha256(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
-/// Writes an archive with its hash in the object's metadata and the
-/// content type MapLibre and curl expect.
+/// Writes an object with its hash in the metadata and a content type by
+/// its extension: an archive, a glyph range, a sprite.
 pub async fn put_archive(store: &dyn ObjectStore, key: &str, bytes: Bytes, sha256: &str) -> Result<(), BoxError> {
+    let content_type = match key.rsplit('.').next() {
+        Some("png") => "image/png",
+        Some("pbf") => "application/x-protobuf",
+        Some("json") => "application/json",
+        _ => "application/octet-stream",
+    };
     let attributes = Attributes::from_iter([
-        (Attribute::ContentType, AttributeValue::from("application/octet-stream")),
+        (Attribute::ContentType, AttributeValue::from(content_type)),
         (Attribute::Metadata(SHA256_META.into()), AttributeValue::from(sha256.to_owned())),
     ]);
     let options = PutOptions { attributes, ..Default::default() };
@@ -92,9 +98,13 @@ pub async fn put_archive(store: &dyn ObjectStore, key: &str, bytes: Bytes, sha25
     Ok(())
 }
 
-/// Writes a JSON document.
+/// Writes a JSON document, its hash in the metadata like an archive's.
 pub async fn put_json(store: &dyn ObjectStore, key: &str, json: String) -> Result<(), BoxError> {
-    let attributes = Attributes::from_iter([(Attribute::ContentType, AttributeValue::from("application/json"))]);
+    let hash = sha256(json.as_bytes());
+    let attributes = Attributes::from_iter([
+        (Attribute::ContentType, AttributeValue::from("application/json")),
+        (Attribute::Metadata(SHA256_META.into()), AttributeValue::from(hash)),
+    ]);
     let options = PutOptions { attributes, ..Default::default() };
     store.put_opts(&Path::from(key), PutPayload::from(json), options).await?;
     Ok(())

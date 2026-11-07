@@ -1,0 +1,24 @@
+# The sprite: made at build by spreet from the SVGs under svg/, as a
+# signed-distance-field sheet so a look's label colour tints the icons
+# (icon-color in the style), at 1x and 2x. The site serves it under
+# icons/, beside the tiles. A genrule, since spreet takes a directory and
+# writes two files per sheet.
+SVGS = glob(["svg/*.svg"])
+
+genrule(
+    name = "sprite",
+    srcs = SVGS,
+    outs = [
+        "sprite.json",
+        "sprite.png",
+        "sprite@2x.json",
+        "sprite@2x.png",
+    ],
+    cmd = " && ".join([
+        "svgs=$$(dirname $(location svg/station.svg))",
+        "$(location @crates//:spreet__spreet) --sdf --unique --minify-index-file $$svgs $(RULEDIR)/sprite",
+        "$(location @crates//:spreet__spreet) --sdf --unique --minify-index-file --retina $$svgs $(RULEDIR)/sprite@2x",
+    ]),
+    tools = ["@crates//:spreet__spreet"],
+    visibility = ["//visibility:public"],
+)

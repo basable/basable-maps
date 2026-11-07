@@ -1,0 +1,33 @@
+# The glyph ranges: made at build from Noto Sans (MODULE.bazel pins the
+# release by hash; the fonts are never committed), one directory per font
+# stack the style names (crate/src/style.rs), as pbf/<stack>/<range>.pbf.
+# The site serves them under fonts/, beside the tiles.
+load("@bazel_lib//lib:run_binary.bzl", "run_binary")
+
+run_binary(
+    name = "glyphs",
+    srcs = [
+        "@noto_sans//:NotoSans/full/ttf/NotoSans-Italic.ttf",
+        "@noto_sans//:NotoSans/full/ttf/NotoSans-Medium.ttf",
+        "@noto_sans//:NotoSans/full/ttf/NotoSans-Regular.ttf",
+    ],
+    # $@ is the one output, the directory; the stack names carry spaces,
+    # which the quotes keep in one argument.
+    args = [
+        "$@",
+        "'$(location @noto_sans//:NotoSans/full/ttf/NotoSans-Regular.ttf)=Noto Sans Regular'",
+        "'$(location @noto_sans//:NotoSans/full/ttf/NotoSans-Medium.ttf)=Noto Sans Medium'",
+        "'$(location @noto_sans//:NotoSans/full/ttf/NotoSans-Italic.ttf)=Noto Sans Italic'",
+    ],
+    mnemonic = "Glyphs",
+    out_dirs = ["pbf"],
+    tool = "//assets:glyphs",
+    visibility = ["//visibility:public"],
+)
+
+# The font's licence travels with the glyphs.
+alias(
+    name = "ofl",
+    actual = "@noto_sans//:OFL.txt",
+    visibility = ["//visibility:public"],
+)

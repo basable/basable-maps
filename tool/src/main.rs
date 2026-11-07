@@ -8,16 +8,22 @@
 //! basable-maps-tool manifest --build YYYYMMDD
 //! basable-maps-tool publish  --build YYYYMMDD
 //! basable-maps-tool prune
-//! basable-maps-tool run      [--build YYYYMMDD | --latest] [--bbox ...| --shards ...] [--jobs 4] [--no-mirror]
+//! basable-maps-tool assets   DIR
+//! basable-maps-tool run      [--build YYYYMMDD] [--bbox ...| --shards ...] [--jobs 4] [--no-mirror] [--assets DIR] [--deploy]
 //! ```
 //!
-//! `run` is one publish: mirror, cut, manifest, publish, prune. With no
-//! build it takes the newest one the builds host has.
+//! `run` is one publish: the assets, mirror, cut, manifest, publish,
+//! prune. With no build it takes the newest one the builds host has.
+//! `--deploy` is what the Job in k8s/ runs on every deploy: on preview
+//! (PUBLIC_HOSTNAME names a preview host) the Netherlands straight from
+//! the builds host, no mirror; on live nothing, since the planet is the
+//! monthly CronJob's and the first publish is started by hand.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use basable_maps_tool::archive::Archive;
+use basable_maps_tool::assets::upload;
 use basable_maps_tool::bucket::{Buckets, http_source};
 use basable_maps_tool::cut::{Selection, cut};
 use basable_maps_tool::manifest::write_manifest;
@@ -29,8 +35,11 @@ use basable_maps_tool::BoxError;
 use object_store::path::Path;
 use object_store::{ObjectStore, ObjectStoreExt};
 
-/// Where the daily builds are. The user agent names us to its host.
+/// Where the daily builds are.
 const BUILDS_URL: &str = "https://build.protomaps.com";
+
+/// What preview publishes: the Netherlands, four zoom-6 tiles.
+const PREVIEW_BBOX: &str = "3.3,50.7,7.3,53.6";
 
 struct Args {
     command: String,
@@ -46,7 +55,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args, BoxError> {
     while let Some(arg) = args.next() {
         if let Some(name) = arg.strip_prefix("--") {
             let value = match name {
-                "latest" | "no-mirror" => "true".to_owned(),
+                "latest" | "no-mirror" | "deploy" => "true".to_owned(),
                 _ => args.next().ok_or_else(|| format!("--{name} takes a value"))?,
             };
             flags.insert(name.to_owned(), value);
@@ -57,7 +66,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args, BoxError> {
     Ok(Args { command, flags, rest })
 }
 
-const USAGE: &str = "usage: basable-maps-tool measure|mirror|cut|manifest|publish|prune|run [flags]; see src/main.rs";
+const USAGE: &str = "usage: basable-maps-tool measure|mirror|cut|manifest|publish|prune|assets|run [flags]; see src/main.rs";
 
 fn main() {
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio");
@@ -115,8 +124,27 @@ async fn run(args: impl Iterator<Item = String>) -> Result<(), BoxError> {
             prune(&Buckets::from_env()?).await?;
             Ok(())
         }
+        "assets" => {
+            let dir = args.rest.first().ok_or("assets DIR")?;
+            upload(&*Buckets::from_env()?.public, std::path::Path::new(dir)).await?;
+            Ok(())
+        }
         "run" => {
+            let mut args = args;
+            if args.flags.contains_key("deploy") {
+                let host = std::env::var("PUBLIC_HOSTNAME").unwrap_or_default();
+                if !host.contains(".preview.") {
+                    println!("run --deploy on {host:?}: not a preview host, so nothing to do here; the CronJob publishes the planet");
+                    return Ok(());
+                }
+                args.flags.insert("no-mirror".into(), "true".into());
+                args.flags.entry("bbox".into()).or_insert_with(|| PREVIEW_BBOX.to_owned());
+            }
+            let args = args;
             let buckets = Buckets::from_env()?;
+            if let Some(dir) = args.flags.get("assets") {
+                upload(&*buckets.public, std::path::Path::new(dir)).await?;
+            }
             let build = match build {
                 Some(b) => b,
                 None => latest_build(&builds_url).await?,

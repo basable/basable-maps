@@ -2,6 +2,8 @@
 # packages the x86_64 Linux binary on the distroless cc base as user 65532
 # and mints the push targets `//:push` runs.
 load("@crates//:defs.bzl", "aliases", "all_crate_deps")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
 load("//k8s/infra:image.bzl", "image")
 
@@ -58,10 +60,52 @@ rust_test(
     ),
 )
 
+# The assets the Job uploads beside the tiles (`assets /assets`): the glyph
+# ranges, the sprite and the presets, with the fonts' licence.
+pkg_files(
+    name = "assets_fonts",
+    srcs = ["//fonts:glyphs"],
+    prefix = "assets/fonts",
+    strip_prefix = strip_prefix.from_pkg("pbf"),
+)
+
+pkg_files(
+    name = "assets_fonts_licence",
+    srcs = ["//fonts:ofl"],
+    prefix = "assets/fonts",
+    renames = {"//fonts:ofl": "OFL.txt"},
+)
+
+pkg_files(
+    name = "assets_icons",
+    srcs = ["//icons:sprite"],
+    prefix = "assets/icons",
+)
+
+pkg_files(
+    name = "assets_looks",
+    srcs = ["//looks:presets"],
+    prefix = "assets/looks",
+)
+
+pkg_tar(
+    name = "assets_layer",
+    srcs = [
+        ":assets_fonts",
+        ":assets_fonts_licence",
+        ":assets_icons",
+        ":assets_looks",
+    ],
+)
+
+# The image path is the platform's: registry.basable.com/<project>/<repo>,
+# where <project> is the three words the Basable project gets when it is
+# created. Until then a placeholder, which nothing pushes.
 image(
     name = "tool",
     base = "@distroless_cc_linux_amd64",
     binary = ":basable-maps-tool",
-    repositories = ["registry.basable.com/PROJECT_NAME_PLACEHOLDER/basable-maps"],
+    extra_tars = [":assets_layer"],
+    repositories = ["registry.basable.com/project-placeholder/basable-maps"],
     user = "65532",
 )
