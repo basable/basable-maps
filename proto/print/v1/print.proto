@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package print.v1;
+
+// PrintService: the API of nanoservice `print`. Fill the
+// message fields; the build regenerates the Rust types and the Connect stubs.
+service PrintService {
+  rpc CreatePrint(CreatePrintRequest) returns (CreatePrintResponse);
+  rpc GetPrint(GetPrintRequest) returns (GetPrintResponse);
+}
+
+message CreatePrintRequest {
+  // TODO: the request fields.
+}
+
+message CreatePrintResponse {
+  // TODO: the response fields.
+}
+
+message GetPrintRequest {
+  // TODO: the request fields.
+}
+
+message GetPrintResponse {
+  // TODO: the response fields.
+}
+

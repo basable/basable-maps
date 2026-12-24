@@ -100,12 +100,14 @@ pkg_tar(
 
 # The image path is the platform's: registry.basable.com/<project>/<repo>,
 # where <project> is the three words the Basable project gets when it is
-# created. Until then a placeholder, which nothing pushes.
+# created. Until then a placeholder, which nothing pushes. The repository's
+# own name is the app's image (app/BUILD.bazel); this one is `-tool` beside
+# it, as the migrations are `-dbmate`.
 image(
     name = "tool",
     base = "@distroless_cc_linux_amd64",
     binary = ":basable-maps-tool",
     extra_tars = [":assets_layer"],
-    repositories = ["registry.basable.com/project-placeholder/basable-maps"],
+    repositories = ["registry.basable.com/project-placeholder/basable-maps-tool"],
     user = "65532",
 )
