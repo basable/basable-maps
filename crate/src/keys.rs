@@ -36,6 +36,25 @@ pub fn build_prefix(build: &str) -> String {
     format!("{PREFIX}/{build}/")
 }
 
+/// The prefix the regions layer lives under, beside `tiles/`. Its own
+/// tree, since it is made at build from other data and changes on another
+/// clock than a planet build.
+pub const REGIONS_PREFIX: &str = "regions";
+
+/// `regions/current.json`: which regions archive is in use. Written after
+/// the archive it names.
+pub fn regions_current() -> String {
+    format!("{REGIONS_PREFIX}/current.json")
+}
+
+/// `regions/<version>.pmtiles`: countries and provinces as polygons, zooms
+/// 0 to 7. The version is the start of the archive's hash, so a changed
+/// archive is a new object and never replaces bytes a browser is reading
+/// by range.
+pub fn regions_archive(version: &str) -> String {
+    format!("{REGIONS_PREFIX}/{version}.pmtiles")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -48,5 +67,11 @@ mod tests {
         assert_eq!(world("20261106"), "tiles/20261106/world.pmtiles");
         assert_eq!(cell("20261106", Cell { x: 262, y: 168 }), "tiles/20261106/cells/262/168.pmtiles");
         assert_eq!(build_prefix("20261106"), "tiles/20261106/");
+    }
+
+    #[test]
+    fn the_regions_have_a_tree_of_their_own() {
+        assert_eq!(regions_current(), "regions/current.json");
+        assert_eq!(regions_archive("0123456789abcdef"), "regions/0123456789abcdef.pmtiles");
     }
 }

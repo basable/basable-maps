@@ -48,7 +48,7 @@ rust_test(
     name = "style_test",
     srcs = ["tests/style.rs"],
     aliases = aliases(),
-    compile_data = ["tests/golden/default.json"],
+    compile_data = glob(["tests/golden/*.json"]),
     crate_root = "tests/style.rs",
     deps = [":basable_maps"] + all_crate_deps(
         normal = True,

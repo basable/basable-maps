@@ -83,13 +83,18 @@ impl Seek for Shared {
 /// An archive of the named tiles, each holding `tile_text`, stored as
 /// given: the real cut copies the basemap's gzip tiles the same way.
 pub fn write_archive(tiles: Vec<(u8, u32, u32)>, min_zoom: u8, max_zoom: u8) -> Bytes {
+    write(PmTilesWriter::new(TileType::Mvt).precompressed(Compression::None), tiles, min_zoom, max_zoom)
+}
+
+/// The same archive with each tile gzipped by the writer, the way the
+/// regions archive is made: stored and decompressed bytes then differ.
+pub fn write_gzip_archive(tiles: Vec<(u8, u32, u32)>, min_zoom: u8, max_zoom: u8) -> Bytes {
+    write(PmTilesWriter::new(TileType::Mvt), tiles, min_zoom, max_zoom)
+}
+
+fn write(writer: PmTilesWriter, tiles: Vec<(u8, u32, u32)>, min_zoom: u8, max_zoom: u8) -> Bytes {
     let out = Shared::default();
-    let mut writer = PmTilesWriter::new(TileType::Mvt)
-        .precompressed(Compression::None)
-        .min_zoom(min_zoom)
-        .max_zoom(max_zoom)
-        .create(out.clone())
-        .unwrap();
+    let mut writer = writer.min_zoom(min_zoom).max_zoom(max_zoom).create(out.clone()).unwrap();
     let mut tiles: Vec<_> = tiles
         .into_iter()
         .map(|(z, x, y)| (basable_maps::cell::tile_id(z, x, y).unwrap(), z, x, y))

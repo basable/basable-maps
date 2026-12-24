@@ -18,6 +18,8 @@ pub enum Error {
     UnknownPreset(String),
     /// A look's colour is not `#rrggbb` or `#rrggbbaa`.
     Color(String),
+    /// A look fills regions from a palette with no colour in it.
+    Palette,
 }
 
 impl fmt::Display for Error {
@@ -30,6 +32,7 @@ impl fmt::Display for Error {
             Error::Json(e) => write!(f, "document: {e}"),
             Error::UnknownPreset(name) => write!(f, "no preset named {name:?}"),
             Error::Color(value) => write!(f, "{value:?} is not a #rrggbb or #rrggbbaa colour"),
+            Error::Palette => write!(f, "regions need at least one colour to be filled from"),
         }
     }
 }

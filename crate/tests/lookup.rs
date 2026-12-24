@@ -6,7 +6,7 @@ mod common;
 
 use std::cell::Cell as Counter;
 
-use basable_maps::{Archives, Cell, Error, Tiles};
+use basable_maps::{Archives, Cell, Error, RegionTiles, Tiles};
 use bytes::Bytes;
 use common::{AMSTERDAM, Fixture, NEIGHBOUR, tile_text};
 
@@ -97,9 +97,32 @@ fn every_tile_of_a_cell_is_in_its_archive() {
     }
 }
 
+/// A regions archive as the build makes it: gzip tiles, zooms 0 to 7, and
+/// no tile where there is no land.
+fn regions_archive() -> Bytes {
+    common::write_gzip_archive(vec![(0, 0, 0), (3, 4, 2), (7, 65, 42)], 0, 7)
+}
+
+#[test]
+fn the_regions_archive_answers_its_zooms_and_nothing_above() {
+    let regions = RegionTiles::open(regions_archive()).unwrap();
+    assert_eq!(regions.tile_decompressed(0, 0, 0).unwrap().unwrap(), tile_text(0, 0, 0));
+    assert_eq!(regions.tile_decompressed(7, 65, 42).unwrap().unwrap(), tile_text(7, 65, 42));
+    // As stored, a tile is gzip: what a shell forwards with a Content-Encoding.
+    let stored = regions.tile(3, 4, 2).unwrap().unwrap();
+    assert_eq!(&stored[..2], [0x1f, 0x8b]);
+    assert_ne!(stored, tile_text(3, 4, 2));
+    // The sea, and every zoom above the archive's: a renderer overzooms.
+    assert_eq!(regions.tile(3, 0, 0).unwrap(), None);
+    assert_eq!(regions.tile(8, 131, 84).unwrap(), None);
+    assert_eq!(regions.tile_decompressed(14, 0, 0).unwrap(), None);
+    assert!(matches!(regions.tile(2, 4, 0), Err(Error::Coordinate { z: 2, x: 4, y: 0 })));
+}
+
 #[cfg(feature = "async")]
 mod asynchronous {
     use super::*;
+    use basable_maps::AsyncRegionTiles;
     use basable_maps::lookup::{AsyncArchives, AsyncTiles, Blocking};
 
     struct AsyncMemory(Fixture);
@@ -135,6 +158,15 @@ mod asynchronous {
         assert_eq!(block_on(tiles.tile(9, 263, 168)).unwrap().unwrap(), tile_text(9, 263, 168));
         assert_eq!(block_on(tiles.tile_decompressed(7, 65, 42)).unwrap().unwrap(), tile_text(7, 65, 42));
         assert_eq!(block_on(tiles.tile(9, 0, 0)).unwrap(), None);
+    }
+
+    #[test]
+    fn the_async_regions_archive_answers_the_same() {
+        let regions = block_on(AsyncRegionTiles::open(Blocking(regions_archive()))).unwrap();
+        assert_eq!(block_on(regions.tile_decompressed(7, 65, 42)).unwrap().unwrap(), tile_text(7, 65, 42));
+        assert_eq!(&block_on(regions.tile(0, 0, 0)).unwrap().unwrap()[..2], [0x1f, 0x8b]);
+        assert_eq!(block_on(regions.tile(3, 0, 0)).unwrap(), None);
+        assert_eq!(block_on(regions.tile(8, 131, 84)).unwrap(), None);
     }
 }
 

@@ -2,6 +2,7 @@
 //! using project keeps a setting; it costs no tiles and no server, because
 //! the tiles are drawn on the device from the style the look becomes.
 
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
@@ -75,6 +76,44 @@ pub struct BorderOverrides {
     pub locality: Option<bool>,
 }
 
+/// Which regions a look fills: whole countries, or their provinces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RegionLevel {
+    Country,
+    Region,
+}
+
+impl RegionLevel {
+    /// The value of a feature's `level` property in the regions tiles.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RegionLevel::Country => "country",
+            RegionLevel::Region => "region",
+        }
+    }
+}
+
+/// Regions filled with colour: every country or province from a palette,
+/// neighbours never alike, and the ones picked out in a colour of their
+/// own. The tiles say only a colour number per region; which colour that
+/// is, is this look's, so two people draw the same tiles differently.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Regions {
+    pub level: RegionLevel,
+    /// The palette, indexed by a region's colour number modulo its length.
+    /// As long as the regions pointer's `colors`, no two neighbours match.
+    pub colors: Vec<String>,
+    /// How opaque the fill is, 0 to 1; left out, 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f64>,
+    /// Regions with a colour of their own, by `id` (`"NL"`, `"NL-NH"`):
+    /// the countries someone visited. Ordered, so the same look gives the
+    /// same style.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub picked: BTreeMap<String, String>,
+}
+
 /// A look: a preset and the changes on top of it. The document a using
 /// project stores; `Look::default()` is the `light` preset unchanged.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -88,6 +127,9 @@ pub struct Look {
     pub borders: BorderOverrides,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub labels: Option<bool>,
+    /// Left out, the map has no regions layer and asks for no regions tile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regions: Option<Regions>,
 }
 
 impl Default for Look {
@@ -105,6 +147,17 @@ pub struct Resolved {
     pub border_width: f64,
     pub borders: Borders,
     pub labels: bool,
+    pub regions: Option<ResolvedRegions>,
+}
+
+/// A look's regions with every choice made and checked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResolvedRegions {
+    pub level: RegionLevel,
+    /// At least one colour.
+    pub colors: Vec<String>,
+    pub opacity: f64,
+    pub picked: BTreeMap<String, String>,
 }
 
 /// The preset a look starts from when none is named.
@@ -145,6 +198,7 @@ impl Look {
             border_width: None,
             borders: BorderOverrides::default(),
             labels: None,
+            regions: None,
         }
     }
 
@@ -157,7 +211,8 @@ impl Look {
     }
 
     /// The preset with this look's changes on top. Fails on a preset the
-    /// crate does not carry or a colour that is not `#rrggbb`/`#rrggbbaa`.
+    /// crate does not carry, a colour that is not `#rrggbb`/`#rrggbbaa`, or
+    /// regions with no palette.
     pub fn resolve(&self) -> Result<Resolved, Error> {
         let preset = preset(&self.preset).ok_or_else(|| Error::UnknownPreset(self.preset.clone()))?;
         let pick = |over: &Option<String>, base: &String| -> Result<String, Error> {
@@ -188,7 +243,23 @@ impl Look {
             border_width: self.border_width.unwrap_or(preset.border_width).clamp(0.0, 10.0),
             borders,
             labels: self.labels.unwrap_or(preset.labels),
+            regions: self.regions.as_ref().map(Regions::resolve).transpose()?,
         })
+    }
+}
+
+impl Regions {
+    fn resolve(&self) -> Result<ResolvedRegions, Error> {
+        if self.colors.is_empty() {
+            return Err(Error::Palette);
+        }
+        for color in self.colors.iter().chain(self.picked.values()) {
+            check_color(color)?;
+        }
+        // Outside 0 to 1 is a mistake, not a look; JSON cannot say NaN, but
+        // a caller building the look in code can.
+        let opacity = self.opacity.filter(|o| o.is_finite()).unwrap_or(1.0).clamp(0.0, 1.0);
+        Ok(ResolvedRegions { level: self.level, colors: self.colors.clone(), opacity, picked: self.picked.clone() })
     }
 }
 
@@ -267,5 +338,48 @@ mod tests {
         assert!(look.resolve().is_ok());
         let look = Look { border_width: Some(100.0), ..Look::default() };
         assert_eq!(look.resolve().unwrap().border_width, 10.0);
+    }
+
+    #[test]
+    fn regions_are_left_out_until_a_look_asks_for_them() {
+        assert_eq!(Look::default().resolve().unwrap().regions, None);
+        let json = r##"{"preset":"light","regions":{"level":"country","colors":["#e8c1a0","#f4d6a0"],"picked":{"NL":"#ff6600","BE":"#000000"}}}"##;
+        let look = Look::from_json(json).unwrap();
+        let regions = look.resolve().unwrap().regions.unwrap();
+        assert_eq!(regions.level, RegionLevel::Country);
+        assert_eq!(regions.colors, ["#e8c1a0", "#f4d6a0"]);
+        assert_eq!(regions.opacity, 1.0);
+        // By id, whatever order the document had them in.
+        assert_eq!(regions.picked.keys().collect::<Vec<_>>(), ["BE", "NL"]);
+        // Only what is set is written: no opacity here, no picks there.
+        let written = look.to_json();
+        assert!(!written.contains("opacity"));
+        assert_eq!(Look::from_json(&written).unwrap(), look);
+        let plain = Look::from_json(r##"{"preset":"dark","regions":{"level":"region","colors":["#112233"],"opacity":0.4}}"##).unwrap();
+        assert!(!plain.to_json().contains("picked"));
+        assert_eq!(plain.resolve().unwrap().regions.unwrap().opacity, 0.4);
+        assert_eq!(plain.regions.as_ref().unwrap().level.as_str(), "region");
+    }
+
+    #[test]
+    fn regions_mistakes_are_refused() {
+        let regions = |colors: &[&str], opacity: Option<f64>| Look {
+            regions: Some(Regions {
+                level: RegionLevel::Country,
+                colors: colors.iter().map(|c| (*c).to_owned()).collect(),
+                opacity,
+                picked: BTreeMap::new(),
+            }),
+            ..Look::default()
+        };
+        assert!(matches!(regions(&[], None).resolve(), Err(Error::Palette)));
+        assert!(matches!(regions(&["#fff"], None).resolve(), Err(Error::Color(_))));
+        assert_eq!(regions(&["#ffffff"], Some(7.0)).resolve().unwrap().regions.unwrap().opacity, 1.0);
+        assert_eq!(regions(&["#ffffff"], Some(-1.0)).resolve().unwrap().regions.unwrap().opacity, 0.0);
+        assert_eq!(regions(&["#ffffff"], Some(f64::NAN)).resolve().unwrap().regions.unwrap().opacity, 1.0);
+        let mut look = regions(&["#ffffff"], None);
+        look.regions.as_mut().unwrap().picked.insert("NL".into(), "orange".into());
+        assert!(matches!(look.resolve(), Err(Error::Color(_))));
+        assert!(Look::from_json(r##"{"preset":"light","regions":{"level":"county","colors":["#ffffff"]}}"##).is_err());
     }
 }

@@ -12,6 +12,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 
 use crate::lookup::{AsyncArchives, AsyncTiles};
+use crate::regions::AsyncRegionTiles;
 use crate::{Cell, Error, Look, keys};
 
 /// What a reader asks for first: the header and the root directory. A
@@ -72,12 +73,20 @@ struct Bucket {
     build: String,
 }
 
-impl Bucket {
+impl Reader {
+    /// An archive under a key, `None` when the bucket has no such object.
     async fn open(&self, key: String) -> Result<Option<Backend>, Error> {
-        let Some(head) = self.reader.read(&key, 0, HEAD).await? else {
+        let Some(head) = self.read(&key, 0, HEAD).await? else {
             return Ok(None);
         };
-        Ok(Some(Backend { reader: self.reader.clone(), key, head }))
+        Ok(Some(Backend { reader: self.clone(), key, head }))
+    }
+
+    /// An archive that must be there: one a pointer document named.
+    async fn open_named(&self, key: String) -> Result<Backend, Error> {
+        self.open(key.clone()).await?.ok_or_else(|| {
+            Error::Archive(PmtError::Reading(std::io::Error::new(std::io::ErrorKind::NotFound, key)))
+        })
     }
 }
 
@@ -85,14 +94,11 @@ impl AsyncArchives for Bucket {
     type Backend = Backend;
 
     async fn world(&self) -> Result<Backend, Error> {
-        let key = keys::world(&self.build);
-        self.open(key.clone()).await?.ok_or_else(|| {
-            Error::Archive(PmtError::Reading(std::io::Error::new(std::io::ErrorKind::NotFound, key)))
-        })
+        self.reader.open_named(keys::world(&self.build)).await
     }
 
     async fn cell(&self, cell: Cell) -> Result<Option<Backend>, Error> {
-        self.open(keys::cell(&self.build, cell)).await
+        self.reader.open(keys::cell(&self.build, cell)).await
     }
 }
 
@@ -133,6 +139,40 @@ impl Maps {
     /// Forgets a cell, so the next tile in it reads the archive afresh.
     pub fn forget(&self, x: u32, y: u32) {
         self.tiles.forget(Cell { x, y });
+    }
+}
+
+/// The regions archive for a page. `Regions.open(version, read)` resolves
+/// to one; `version` is what `regions/current.json` says.
+#[wasm_bindgen]
+pub struct Regions {
+    tiles: Arc<AsyncRegionTiles<Backend>>,
+}
+
+#[wasm_bindgen]
+impl Regions {
+    /// Opens the regions archive of a version through `read`, the same
+    /// range reader `Maps.open` takes.
+    pub fn open(version: String, read: Function) -> Promise {
+        let reader = Reader(SendWrapper::new(read));
+        future_to_promise(async move {
+            let backend = reader.open_named(keys::regions_archive(&version)).await.map_err(to_js)?;
+            let tiles = AsyncRegionTiles::open(backend).await.map_err(to_js)?;
+            Ok(JsValue::from(Regions { tiles: Arc::new(tiles) }))
+        })
+    }
+
+    /// A regions tile's bytes decompressed, ready for MapLibre, as a
+    /// `Uint8Array`, or `undefined` where there is no land or the zoom is
+    /// above the archive's.
+    pub fn tile(&self, z: u8, x: u32, y: u32) -> Promise {
+        let tiles = Arc::clone(&self.tiles);
+        future_to_promise(async move {
+            match tiles.tile_decompressed(z, x, y).await.map_err(to_js)? {
+                Some(bytes) => Ok(JsValue::from(Uint8Array::from(bytes.as_ref()))),
+                None => Ok(JsValue::UNDEFINED),
+            }
+        })
     }
 }
 
@@ -184,4 +224,11 @@ pub fn manifest_key(build: &str) -> String {
 #[wasm_bindgen(js_name = currentKey)]
 pub fn current_key() -> String {
     keys::current()
+}
+
+/// The object key of the regions pointer, whose `version` `Regions.open`
+/// takes.
+#[wasm_bindgen(js_name = regionsKey)]
+pub fn regions_key() -> String {
+    keys::regions_current()
 }
