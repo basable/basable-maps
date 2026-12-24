@@ -7,12 +7,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use basable_core::{AppError, Ctx};
-use basable_maps::{AsyncTiles, Current, Look, keys};
+use basable_maps::manifest::RegionsCurrent;
+use basable_maps::{AsyncRegionTiles, AsyncTiles, Current, Look, keys};
 use basable_maps_render::{Attribution, Color, Job, Marker, Style, TileData, TileId, View, render, wanted};
 use futures::{StreamExt, TryStreamExt, stream};
 
 use crate::Render;
-use crate::bucket::{Build, Reader};
+use crate::bucket::{Build, Reader, open};
 
 /// How long the pointer to the current build is believed before it is
 /// read again: a publish moves it once a month, and a picture drawn from
@@ -86,7 +87,11 @@ impl Render {
 
         let reader = Reader { call: Arc::clone(&self.calls.read_range), cache: Arc::clone(&self.cache), ctx: ctx.clone() };
         let build = self.current_build(&reader).await?;
-        let fetched = self.fetch(&reader, &build, tiles).await?;
+        let (regions, tiles): (Vec<TileId>, Vec<TileId>) = tiles.into_iter().partition(|t| t.source == basable_maps::style::REGIONS_SOURCE);
+        let mut fetched = self.fetch(&reader, &build, tiles).await?;
+        if !regions.is_empty() {
+            fetched.extend(self.fetch_regions(&reader, regions).await?);
+        }
 
         let assets = Arc::clone(&self.assets);
         let attribution = picture.attribution.then(|| Attribution {
@@ -153,6 +158,40 @@ impl Render {
                 }
                 (z, x, y) = (z - 1, x / 2, y / 2);
             }
+        }))
+        .buffer_unordered(16)
+        .try_collect()
+        .await
+        .map_err(unavailable)?;
+        Ok(found.into_iter().flatten().collect())
+    }
+
+    /// The regions tiles a look that fills regions wants, from the archive
+    /// `regions/current.json` names. A tile the archive lacks holds no
+    /// land; its ancestor is not asked, since it would say the same.
+    async fn fetch_regions(&self, reader: &Reader, tiles: Vec<TileId>) -> Result<Vec<TileData>, AppError> {
+        let unavailable = |e: basable_maps::Error| AppError::unavailable(format!("the regions could not be read: {e}"));
+        let believed = self.regions_pointer.lock().unwrap_or_else(|p| p.into_inner()).clone().filter(|(read_at, _)| read_at.elapsed() < POINTER_TTL);
+        let version = match believed {
+            Some((_, version)) => version,
+            None => {
+                let bytes = reader
+                    .whole(&keys::regions_current())
+                    .await
+                    .map_err(|e| AppError::unavailable(format!("the regions could not be read: {e}")))?
+                    .ok_or_else(|| AppError::unavailable("the look fills regions, and no regions archive is published yet"))?;
+                let current = RegionsCurrent::from_json(&bytes).map_err(|e| AppError::internal(format!("regions/current.json: {e}")))?;
+                *self.regions_pointer.lock().unwrap_or_else(|p| p.into_inner()) = Some((Instant::now(), current.version.clone()));
+                current.version
+            }
+        };
+        let key = keys::regions_archive(&version);
+        let backend = open(reader, key.clone()).await.map_err(unavailable)?.ok_or_else(|| AppError::unavailable(format!("{key} is named by the pointer and is not there")))?;
+        let archive = AsyncRegionTiles::open(backend).await.map_err(unavailable)?;
+        let archive = &archive;
+        let found: Vec<Option<TileData>> = stream::iter(tiles.into_iter().map(|wanted| async move {
+            let bytes = archive.tile_decompressed(wanted.z, wanted.x, wanted.y).await?;
+            Ok::<_, basable_maps::Error>(bytes.map(|bytes| TileData::exact(wanted, bytes.to_vec())))
         }))
         .buffer_unordered(16)
         .try_collect()

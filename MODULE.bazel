@@ -144,7 +144,26 @@ http_archive(
     urls = ["https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSans-v2.015/NotoSans-v2.015.zip"],
 )
 
-# --- Base images (digest-pinned; a tag would move under the project) --------
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+# Natural Earth 5.1.2, 1:10m cultural: the countries and the provinces
+# become the regions archive (regions/BUILD.bazel). Public domain; never
+# committed. The tag's files, so the hash holds for good.
+http_file(
+    name = "natural_earth_countries",
+    downloaded_file_path = "ne_10m_admin_0_countries.geojson",
+    sha256 = "239eec57ac17f100a11e2536cffc56752c318b50ae765b0918ff7aab4ce8f255",
+    urls = ["https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_countries.geojson"],
+)
+
+http_file(
+    name = "natural_earth_provinces",
+    downloaded_file_path = "ne_10m_admin_1_states_provinces.geojson",
+    sha256 = "22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5",
+    urls = ["https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson"],
+)
+
+# --- Base image (digest-pinned; a tag would move under the project) ---------
 oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
 
 # gcr.io/distroless/cc-debian13:nonroot: the app and the tool link against

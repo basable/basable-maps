@@ -65,7 +65,8 @@ rust_test(
 )
 
 # The assets the Job uploads beside the tiles (`assets /assets`): the glyph
-# ranges, the sprite and the presets, with the fonts' licence.
+# ranges, the sprite and the presets, with the fonts' licence, and the
+# regions archive with its pointer.
 pkg_files(
     name = "assets_fonts",
     srcs = ["//fonts:glyphs"],
@@ -92,6 +93,13 @@ pkg_files(
     prefix = "assets/looks",
 )
 
+pkg_files(
+    name = "assets_regions",
+    srcs = ["//regions:archive"],
+    prefix = "assets/regions",
+    strip_prefix = strip_prefix.from_pkg("out"),
+)
+
 pkg_tar(
     name = "assets_layer",
     srcs = [
@@ -99,6 +107,7 @@ pkg_tar(
         ":assets_fonts_licence",
         ":assets_icons",
         ":assets_looks",
+        ":assets_regions",
     ],
 )
 

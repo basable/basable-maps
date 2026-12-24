@@ -1,9 +1,10 @@
 //! The manifest documents: what a build is shaped like, what `world` and
-//! each cell weigh and hash, and which build is current. JSON, additions
-//! only: a shipped app reads these for good.
+//! each cell weigh and hash, which build is current, and which regions
+//! archive is. JSON, additions only: a shipped app reads these for good.
 
 use serde::{Deserialize, Serialize};
 
+use crate::regions::{REGIONS_DATA, REGIONS_LEVELS, REGIONS_MAX_ZOOM, REGIONS_MIN_ZOOM};
 use crate::{BASEMAP, CELL_MAX_ZOOM, CELL_MIN_ZOOM, CELL_ZOOM, Error, SHARD_ZOOM, Shard, WORLD_MAX_ZOOM, WORLD_MIN_ZOOM};
 
 /// The version of these documents. Bumped only for a change a reader of
@@ -135,6 +136,60 @@ impl Current {
     }
 }
 
+/// How many hex characters of the archive's hash name it in the bucket.
+/// Sixteen (64 bits) is far past any chance of two archives sharing a name
+/// and short enough to read in a log line.
+pub const REGIONS_VERSION_LEN: usize = 16;
+
+/// `regions/current.json`: which regions archive is in use and what it
+/// holds. Written after the archive it names.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegionsCurrent {
+    pub schema: u32,
+    /// The archive's name under `regions/`: the start of its SHA-256.
+    pub version: String,
+    pub archive: Archive,
+    /// The zooms the archive holds; a renderer overzooms above `max`.
+    pub zooms: ZoomRange,
+    /// What a feature's `level` can say, coarsest first.
+    pub levels: Vec<String>,
+    /// How many colour numbers the features carry (`color` is below this).
+    /// A palette of at least this many colours never paints two neighbours
+    /// alike; a shorter one wraps and may.
+    pub colors: u32,
+    /// Where the polygons come from.
+    pub source: String,
+    /// The version before this one, which stays until the next change so a
+    /// client that read the old pointer finishes on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous: Option<String>,
+}
+
+impl RegionsCurrent {
+    /// The pointer for an archive, named by its hash, with the layer's
+    /// constants filled in.
+    pub fn new(archive: Archive, colors: u32) -> RegionsCurrent {
+        RegionsCurrent {
+            schema: SCHEMA,
+            version: archive.sha256.chars().take(REGIONS_VERSION_LEN).collect(),
+            archive,
+            zooms: ZoomRange { min: REGIONS_MIN_ZOOM, max: REGIONS_MAX_ZOOM },
+            levels: REGIONS_LEVELS.iter().map(|level| (*level).to_owned()).collect(),
+            colors,
+            source: REGIONS_DATA.to_owned(),
+            previous: None,
+        }
+    }
+
+    pub fn from_json(json: &[u8]) -> Result<RegionsCurrent, Error> {
+        Ok(serde_json::from_slice(json)?)
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("a pointer serialises")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,6 +230,22 @@ mod tests {
         assert_eq!(c.previous, None);
         let c = Current { build: "20261206".into(), previous: Some("20261106".into()) };
         assert!(c.to_json().contains("\"previous\": \"20261106\""));
+    }
+
+    #[test]
+    fn the_regions_pointer_names_the_archive_by_its_hash() {
+        let hash = "0123456789abcdef".repeat(4);
+        let r = RegionsCurrent::new(Archive { bytes: 9_000_000, sha256: hash.clone() }, 6);
+        assert_eq!(r.version, "0123456789abcdef");
+        assert_eq!(r.zooms, ZoomRange { min: 0, max: 7 });
+        assert_eq!(r.levels, ["country", "region"]);
+        let json = r.to_json();
+        assert!(json.contains("\"source\": \"Natural Earth 5.1.2\""));
+        assert!(json.contains("\"colors\": 6"));
+        assert!(!json.contains("previous"));
+        assert_eq!(RegionsCurrent::from_json(json.as_bytes()).unwrap(), r);
+        let r = RegionsCurrent { previous: Some("fedcba9876543210".into()), ..r };
+        assert_eq!(RegionsCurrent::from_json(r.to_json().as_bytes()).unwrap().previous.as_deref(), Some("fedcba9876543210"));
     }
 
     #[test]

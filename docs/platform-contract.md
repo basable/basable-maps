@@ -65,14 +65,18 @@ platform's own statement of them is `get_system_prompt` for the project.
   a path that names no file answers the root `index.html`. The platform
   sets the security headers. Limits: 16 MiB zipped, 64 MiB and 5,000 files
   unpacked; the site is about 3 MiB (MapLibre, the wasm, the page). The
-  fonts, icons and looks are not in it: the Job uploads them beside the
-  tiles, so one address serves everything a map needs. The HTTPRoute never
-  claims `/`: a rule for it would take the site away from the bucket.
+  fonts, icons, looks and the regions archive are not in it: the Job
+  uploads them beside the tiles, so one address serves everything a map
+  needs. The HTTPRoute never claims `/`: a rule for it would take the site
+  away from the bucket.
 - **The bucket's own contents are the tool's and the API's.** Nothing
   writes to a `site/` folder of the bucket but the platform; the tool
-  writes `tiles/`, `fonts/`, `icons/`, `looks/` in the public bucket and
-  `mirror/` in the private one; the `print` nanoservice puts each print's
-  PNG into the public bucket once it is filled. No ACL on any upload (the
+  writes `tiles/`, `fonts/`, `icons/`, `looks/` and `regions/` in the
+  public bucket and `mirror/` in the private one, and under `regions/` it
+  deletes only archives (`*.pmtiles`) that neither version of
+  `regions/current.json` names; the `print` nanoservice writes each
+  print's PNG under `prints/` in the public bucket and deletes it when the
+  print expires. The `render` nanoservice only reads. No ACL on any upload (the
   bucket decides what is public); no change to the buckets' policy, CORS or
   versioning (the platform owns them). Every object in the public bucket
   is at `$S3_PUBLIC_URL/<key>`. Every public bucket answers a page on any

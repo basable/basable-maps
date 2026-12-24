@@ -140,6 +140,28 @@ select {
 .switches input, .switch input { width: auto; margin: 0; }
 .switch { margin: 0.6rem 0; }
 
+/* The regions: the level, the palette in one row, a new one at random. */
+.regions { border: 1px solid var(--border); border-radius: calc(var(--radius) - 4px); padding: 0.2rem 0.7rem 0.4rem; margin: 0.6rem 0; }
+.regions legend { font-size: 0.85rem; font-weight: 500; padding: 0 0.25rem; }
+.palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.3rem; margin: 0.6rem 0; }
+.palette input[type="color"] {
+  width: 100%;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 6px);
+  background: none;
+  cursor: pointer;
+}
+.regions button {
+  padding: 0.35rem 0.7rem;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 4px);
+  cursor: pointer;
+}
+.regions button:hover { filter: brightness(1.05); }
+
 .look-json summary { cursor: pointer; font-size: 0.9rem; font-weight: 500; }
 .look-json pre { margin: 0.5rem 0; font-size: 0.75rem; max-height: 10rem; }
 .look-json button {

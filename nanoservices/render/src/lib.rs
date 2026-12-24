@@ -126,6 +126,8 @@ pub struct Render {
     pub(crate) cache: Arc<bucket::Cache>,
     /// Which build is current, and when that was read.
     pub(crate) pointer: Mutex<Option<(Instant, String)>>,
+    /// Which regions archive is current, likewise.
+    pub(crate) regions_pointer: Mutex<Option<(Instant, String)>>,
     pub(crate) assets: Arc<Assets>,
     pub(crate) limits: Limits,
     /// One permit per picture being drawn.
@@ -149,6 +151,7 @@ impl Render {
             calls,
             cache: Arc::new(bucket::Cache::new(bucket::CACHE_BYTES)),
             pointer: Mutex::new(None),
+            regions_pointer: Mutex::new(None),
             assets: Arc::new(assets),
             limits,
             slots: Arc::new(Semaphore::new(limits.concurrency.max(1))),

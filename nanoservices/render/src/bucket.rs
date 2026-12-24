@@ -147,15 +147,14 @@ pub(crate) struct Build {
     pub build: String,
 }
 
-impl Build {
-    // An archive that is there, found by reading its head: the read the
-    // archive's reader makes first, so it is asked of the bucket once.
-    async fn open(&self, object: String) -> Result<Option<Backend>, Error> {
-        match self.reader.range(&object, 0, HEAD).await {
-            Ok(Some(_)) => Ok(Some(Backend { reader: self.reader.clone(), object })),
-            Ok(None) => Ok(None),
-            Err(e) => Err(Error::Archive(PmtError::Reading(std::io::Error::other(e.to_string())))),
-        }
+/// An archive that is there, found by reading its head: the read the
+/// archive's reader makes first, so it is asked of the bucket once.
+/// `None` when there is no such object.
+pub(crate) async fn open(reader: &Reader, object: String) -> Result<Option<Backend>, Error> {
+    match reader.range(&object, 0, HEAD).await {
+        Ok(Some(_)) => Ok(Some(Backend { reader: reader.clone(), object })),
+        Ok(None) => Ok(None),
+        Err(e) => Err(Error::Archive(PmtError::Reading(std::io::Error::other(e.to_string())))),
     }
 }
 
@@ -164,11 +163,11 @@ impl AsyncArchives for Build {
 
     async fn world(&self) -> Result<Backend, Error> {
         let key = keys::world(&self.build);
-        self.open(key.clone()).await?.ok_or_else(|| Error::Archive(PmtError::Reading(std::io::Error::new(std::io::ErrorKind::NotFound, key))))
+        open(&self.reader, key.clone()).await?.ok_or_else(|| Error::Archive(PmtError::Reading(std::io::Error::new(std::io::ErrorKind::NotFound, key))))
     }
 
     async fn cell(&self, cell: Cell) -> Result<Option<Backend>, Error> {
-        self.open(keys::cell(&self.build, cell)).await
+        open(&self.reader, keys::cell(&self.build, cell)).await
     }
 }
 

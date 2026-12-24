@@ -101,13 +101,28 @@ pub struct Drawing<'a> {
     pub threads: usize,
 }
 
-/// Draws a view of an archive into `out`.
-pub async fn draw(archive: Arc<Archive>, drawing: &Drawing<'_>, fonts: &[(String, Vec<u8>)], icons: &Icons, out: &mut dyn std::io::Write) -> Result<Report, BoxError> {
+/// Draws a view of an archive into `out`. `regions` is the regions
+/// archive, for a look that fills regions; without it such a look draws
+/// with no fill.
+pub async fn draw(
+    archive: Arc<Archive>,
+    regions: Option<Arc<Archive>>,
+    drawing: &Drawing<'_>,
+    fonts: &[(String, Vec<u8>)],
+    icons: &Icons,
+    out: &mut dyn std::io::Write,
+) -> Result<Report, BoxError> {
     // The style's addresses are never fetched here: the faces and icons
     // come from files, so any address serves.
     let document = basable_maps::style_for(drawing.look, "https://maps.invalid")?;
     let style = Style::compile(&document)?;
-    let tiles = fetch(archive, basable_maps::style::SOURCE, wanted(&style, &drawing.view)).await?;
+    let asked = wanted(&style, &drawing.view);
+    let mut tiles = fetch(archive, basable_maps::style::SOURCE, asked.clone()).await?;
+    if let Some(regions) = regions {
+        // A regions tile that is not there holds no land: only exact tiles.
+        let exact: Vec<TileData> = fetch(regions, basable_maps::style::REGIONS_SOURCE, asked).await?.into_iter().filter(|t| t.found == (t.wanted.z, t.wanted.x, t.wanted.y)).collect();
+        tiles.extend(exact);
+    }
     let mut faces = Fonts::new();
     for (stack, bytes) in fonts {
         faces.add(stack, bytes)?;

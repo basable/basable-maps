@@ -5,15 +5,19 @@ The world's map as files, and the API that draws it. Two things live in
 this repository and deploy as one Basable project:
 
 - **The map as files**: a crate (`crate/`), a publishing tool (`tool/`),
-  the fonts, icons and looks, and a site (`site/`). The tool runs as a Job
-  and a CronJob and fills the bucket; no process answers a tile request.
+  the fonts, icons, looks and regions, and a site (`site/`). The tool runs
+  as a Job and a CronJob and fills the bucket; no process answers a tile
+  request.
+- **The renderer** (`render/`, the crate `basable-maps-render`): a look's
+  style and the tiles of a view drawn into a PNG on the CPU, at any size.
+  No network: whoever calls it brings the tiles. `README.md` there says
+  what it draws and what it refuses.
 - **The API**: a basable nanoservice application. ONE Rust binary (`app/`)
   over ONE Postgres database, made of the nanoservices under
   `nanoservices/`, talking only through the generated messenger. It draws
   static map images and high-resolution prints from the tiles in the
-  bucket. Scaffolded from the plan under `docs/01-maps-api/`; the plan is
-  the design record, this tree is reality. The skeleton is merged and its
-  bodies are still to be filled (`docs/agent-tasks.md`).
+  bucket, with the renderer. Scaffolded from the plan under
+  `docs/01-maps-api/`; the plan is the design record, this tree is reality.
 
 `README.md` says what the map is and how it is used; `docs/publishing.md`
 what one publish does; `docs/platform-contract.md` the rules under `k8s/`,
@@ -40,7 +44,9 @@ For the API:
 
 1. **The keys and the documents are a contract**: `crate/src/keys.rs` and
    `crate/src/manifest.rs` change by addition only. A shipped app has them
-   built in.
+   built in. So are the regions tiles' layer name and a feature's
+   properties (`level`, `id`, `name`, `color`, `country`): a shipped style
+   filters and colours by them.
 2. **The crate is the one implementation** of the cell arithmetic, the
    lookup and the style, on every platform. The tool, the site, the API and
    every consumer use it; nothing re-derives a cell or a style elsewhere.
@@ -62,8 +68,10 @@ For the API:
    tests run every command over stores in memory. Every step of it is
    idempotent and resumable.
 4. **Nothing generated is committed** but the lockfiles. Fonts, glyphs,
-   the sprite, the wasm and the site's `dist` come from the build; so do
-   the protobuf code and the messenger, from `proto/` and `routing.yaml`.
+   the sprite, the regions archive, the wasm and the site's `dist` come
+   from the build; what they are made from (Noto Sans, Natural Earth) is
+   pinned by hash in `MODULE.bazel` and not committed either. So do the
+   protobuf code and the messenger, from `proto/` and `routing.yaml`.
 5. **Comments say why.** Errors a caller decides on are typed enums with
    their `Display` spelled out (`crate/src/error.rs`, `app/src/config.rs`);
    ones nobody inspects are `BoxError`. No `anyhow`, no `thiserror` of our
@@ -71,6 +79,14 @@ For the API:
 6. **No em dashes in the copy.** What the scaffolder rendered keeps its own
    (the Directive, the framework docs, the `basable:` marker lines); what
    is written here adds none.
+7. **The style is read twice**: by MapLibre on a device and by the
+   renderer (`render/`) for a static image or a print. The renderer reads
+   a fixed part of MapLibre's style language and refuses the rest when a
+   style is compiled, so a picture never quietly differs from the live
+   map. A layer type, property or expression new to `crate/src/style.rs`
+   is therefore a change to both, and `render/tests/render.rs` holds every
+   preset to it. The regions layer's colour stays in `match`, `%`, `get`,
+   `==` and literals (`regions_fill`).
 
 ## The nanoservice rules
 
@@ -121,7 +137,7 @@ aspect with every warning an error and, with `TEST_DATABASE_URL` set, the
 integration suites on a per-test database (without it they skip).
 
 One Cargo workspace and one `crates` hub hold both sets of crates. The
-map's crates (`crate/`, `tool/`, `assets/`) pin every dependency exactly in
+map's crates (`crate/`, `render/`, `tool/`, `assets/`) pin every dependency exactly in
 their own `Cargo.toml`; the application's crates name theirs through
 `[workspace.dependencies]` in the root `Cargo.toml`
 (`docs/adding-a-dependency.md`). The lockfiles are regenerated with
@@ -135,9 +151,14 @@ SDK: select Xcode (`sudo xcode-select -s /Applications/Xcode.app`) or
 export `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` before
 building.
 
-The golden style (`crate/tests/golden/default.json`) is regenerated on
-purpose with `UPDATE_GOLDEN=1 cargo test -p basable-maps --test style`,
-and the diff is read before it is committed.
+The golden styles (`crate/tests/golden/default.json`, and `regions.json`
+for a look that fills regions) are regenerated on purpose with
+`UPDATE_GOLDEN=1 cargo test -p basable-maps --test style`, and the diff is
+read before it is committed.
+
+The regions archive is built by `bazel build //regions:archive`; the two
+tests in `//assets:regions_test` that read it check the real data (the
+borders a person would check by eye, and every edge two regions share).
 
 ## Deploy
 

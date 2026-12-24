@@ -407,7 +407,12 @@ dependencies = [
 name = "basable-maps-assets"
 version = "0.1.0"
 dependencies = [
+ "basable-maps",
  "pbf_font_tools",
+ "pmtiles",
+ "serde",
+ "serde_json",
+ "sha2",
  "spreet",
 ]
 

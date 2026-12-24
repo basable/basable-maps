@@ -7,14 +7,15 @@ use std::collections::HashMap;
 use std::io::{Cursor, Seek, SeekFrom, Write};
 use std::sync::{Arc, Mutex};
 
-use basable_maps::{Archives, Cell, Current, Error, Manifest, Shard, ShardDocument, Tiles, keys};
+use basable_maps::{Archives, Cell, Current, Error, Manifest, RegionsCurrent, Shard, ShardDocument, Tiles, keys};
 use basable_maps_tool::archive::Archive;
-use basable_maps_tool::bucket::{Buckets, get, head, put_json};
+use basable_maps_tool::assets::upload;
+use basable_maps_tool::bucket::{Buckets, get, head, put_json, sha256};
 use basable_maps_tool::cut::{Selection, cut};
 use basable_maps_tool::manifest::write_manifest;
 use basable_maps_tool::measure::weigh;
 use basable_maps_tool::mirror::{Progress, mirror, mirror_key};
-use basable_maps_tool::prune::prune;
+use basable_maps_tool::prune::{prune, prune_regions};
 use basable_maps_tool::publish::publish;
 use bytes::Bytes;
 use object_store::memory::InMemory;
@@ -279,4 +280,103 @@ async fn the_assets_go_up_once() {
     let again = basable_maps_tool::assets::upload(&public, &dir).await.unwrap();
     assert_eq!((again.files, again.skipped), (0, 2));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The assets as an image carries them when its regions archive holds
+/// `contents`: `regions/<version>.pmtiles` and the pointer the build made,
+/// which knows nothing of the bucket.
+fn regions_assets(name: &str, contents: &[u8]) -> (std::path::PathBuf, RegionsCurrent) {
+    let dir = std::env::temp_dir().join(format!("basable-maps-regions-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("regions")).unwrap();
+    let pointer = RegionsCurrent::new(basable_maps::Archive { bytes: contents.len() as u64, sha256: sha256(contents) }, 6);
+    std::fs::write(dir.join(keys::regions_archive(&pointer.version)), contents).unwrap();
+    std::fs::write(dir.join(keys::regions_current()), pointer.to_json() + "\n").unwrap();
+    (dir, pointer)
+}
+
+/// Contents whose archive sorts before the pointer's key, or after it: a
+/// version is hex, so it can start with a digit or with `d` to `f`, and an
+/// upload in key order would send one of the two after its pointer.
+fn contents_sorting(after_pointer: bool, skip: usize) -> Vec<u8> {
+    (0..)
+        .map(|i| format!("archive {i}").into_bytes())
+        .filter(|contents| (keys::regions_archive(&sha256(contents)[..16]) > keys::regions_current()) == after_pointer)
+        .nth(skip)
+        .unwrap()
+}
+
+async fn regions_pointer(public: &InMemory) -> RegionsCurrent {
+    RegionsCurrent::from_json(&get(public, &keys::regions_current()).await.unwrap().unwrap()).unwrap()
+}
+
+#[tokio::test]
+async fn the_regions_pointer_goes_up_after_its_archive_and_the_one_before_stays_a_cycle() {
+    let public = InMemory::new();
+    // No pointer, nothing known to be old.
+    put_json(&public, "regions/0000000000000000.pmtiles", "an upload on its way".into()).await.unwrap();
+    assert!(prune_regions(&public).await.unwrap().is_empty());
+    public.delete(&Path::from("regions/0000000000000000.pmtiles")).await.unwrap();
+
+    // The first archive, one that sorts after `regions/current.json`: it
+    // is in the bucket before the pointer, or the pointer is refused.
+    let (dir_a, a) = regions_assets("a", &contents_sorting(true, 0));
+    let first = upload(&public, &dir_a).await.unwrap();
+    assert_eq!((first.files, first.skipped, first.pruned.len()), (2, 0, 0));
+    assert_eq!(regions_pointer(&public).await, a);
+    assert_eq!(a.previous, None);
+    let (size, hash) = head(&public, &keys::regions_archive(&a.version)).await.unwrap().unwrap();
+    assert_eq!((size, hash), (a.archive.bytes, Some(a.archive.sha256.clone())));
+    // The same image again: nothing goes up, nothing goes.
+    let again = upload(&public, &dir_a).await.unwrap();
+    assert_eq!((again.files, again.skipped, again.pruned.len()), (0, 2, 0));
+
+    // A new archive: the pointer names it and the one before, which stays
+    // for a browser still reading it by range.
+    let (dir_b, b) = regions_assets("b", &contents_sorting(false, 0));
+    let second = upload(&public, &dir_b).await.unwrap();
+    assert_eq!((second.files, second.skipped, second.pruned.len()), (2, 0, 0));
+    let current = regions_pointer(&public).await;
+    assert_eq!(current, RegionsCurrent { previous: Some(a.version.clone()), ..b.clone() });
+    assert!(get(&public, &keys::regions_archive(&a.version)).await.unwrap().is_some());
+    // Uploading it again keeps the previous it has.
+    let again = upload(&public, &dir_b).await.unwrap();
+    assert_eq!((again.files, again.skipped), (0, 2));
+    assert_eq!(regions_pointer(&public).await, current);
+
+    // A third: the first one goes, and so does an archive no pointer ever
+    // named (a run that died before its pointer). Anything else under
+    // regions/ is not an archive and stays.
+    put_json(&public, "regions/ffffffffffffffff.pmtiles", "orphan".into()).await.unwrap();
+    put_json(&public, "regions/notes.json", "{}".into()).await.unwrap();
+    let (dir_c, c) = regions_assets("c", &contents_sorting(true, 1));
+    let third = upload(&public, &dir_c).await.unwrap();
+    assert_eq!((third.files, third.skipped), (2, 0));
+    let mut gone = third.pruned.clone();
+    gone.sort();
+    let mut expected = vec![keys::regions_archive(&a.version), "regions/ffffffffffffffff.pmtiles".to_owned()];
+    expected.sort();
+    assert_eq!(gone, expected);
+    assert_eq!(regions_pointer(&public).await, RegionsCurrent { previous: Some(b.version.clone()), ..c.clone() });
+    let mut left = basable_maps_tool::bucket::list(&public, "regions/").await.unwrap();
+    left.sort();
+    let mut expected = vec![keys::regions_archive(&b.version), keys::regions_archive(&c.version), keys::regions_current(), "regions/notes.json".to_owned()];
+    expected.sort();
+    assert_eq!(left, expected);
+
+    // A pointer whose archive is not in the bucket is refused, and the
+    // bucket's pointer stays as it was.
+    let (dir_d, d) = regions_assets("d", &contents_sorting(false, 1));
+    std::fs::remove_file(dir_d.join(keys::regions_archive(&d.version))).unwrap();
+    assert!(upload(&public, &dir_d).await.is_err());
+    assert_eq!(regions_pointer(&public).await.version, c.version);
+
+    // `prune` leaves the regions as tidy as the upload does.
+    let buckets = Buckets { private: Arc::new(InMemory::new()), public: Arc::new(public) };
+    put_json(&*buckets.public, &keys::current(), Current { build: BUILD.into(), previous: None }.to_json()).await.unwrap();
+    put_json(&*buckets.public, "regions/eeeeeeeeeeeeeeee.pmtiles", "orphan".into()).await.unwrap();
+    assert_eq!(prune(&buckets).await.unwrap().regions, ["regions/eeeeeeeeeeeeeeee.pmtiles"]);
+
+    for dir in [dir_a, dir_b, dir_c, dir_d] {
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

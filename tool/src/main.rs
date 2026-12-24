@@ -12,6 +12,7 @@
 //! basable-maps-tool run      [--build YYYYMMDD] [--bbox ...| --shards ...] [--jobs 4] [--no-mirror] [--assets DIR] [--deploy]
 //! basable-maps-tool draw     --source URL|private:KEY --center lon,lat --zoom Z --size WxH --fonts DIR --icons DIR --out FILE
 //!                            [--look FILE | --preset NAME] [--ratio 1] [--dpi D] [--markers "lon,lat,#colour,icon,label;..."] [--threads N]
+//!                            [--regions URL|FILE]
 //! ```
 //!
 //! `draw` is one picture of a view, on the CPU, at any size: `--size` is
@@ -162,7 +163,20 @@ async fn run(args: impl Iterator<Item = String>) -> Result<(), BoxError> {
             let drawing = Drawing { look: &look, view, markers: &markers, dpi, threads };
             let started = std::time::Instant::now();
             let mut file = std::io::BufWriter::new(std::fs::File::create(out)?);
-            let report = draw(Arc::clone(&archive), &drawing, &fonts, &icons, &mut file).await?;
+            let regions = match args.flags.get("regions") {
+                Some(spec) if spec.starts_with("http://") || spec.starts_with("https://") => {
+                    let (store, path) = http_source(spec)?;
+                    Some(Arc::new(Archive::open(store, path).await?))
+                }
+                // A file, as the build leaves it under bazel-bin/regions/out.
+                Some(file) => {
+                    let store = object_store::memory::InMemory::new();
+                    store.put(&Path::from("regions.pmtiles"), std::fs::read(file)?.into()).await?;
+                    Some(Arc::new(Archive::open(Arc::new(store), Path::from("regions.pmtiles")).await?))
+                }
+                None => None,
+            };
+            let report = draw(Arc::clone(&archive), regions, &drawing, &fonts, &icons, &mut file).await?;
             std::io::Write::flush(&mut file)?;
             let traffic = archive.traffic();
             println!(
