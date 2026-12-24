@@ -7,23 +7,27 @@ publish = false
 
 [dependencies]
 basable-core = { workspace = true }
-basable-publicid = { workspace = true }
-basable-db = { workspace = true }
 basable-messenger = { workspace = true }
 basable-externaleffect = { workspace = true }
 basable-app = { workspace = true }
+# The map's own crates: the keys, the lookup and the style, and the
+# renderer that draws them. Under Bazel they are labels (BUILD.bazel).
+basable-maps = { path = "../../crate" }
+basable-maps-render = { path = "../../render" }
+object_store = { workspace = true }
+pmtiles = { workspace = true }
+bytes = { workspace = true }
+futures = { workspace = true }
 tokio = { workspace = true }
-sqlx = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-uuid = { workspace = true }
-chrono = { workspace = true }
-rust_decimal = { workspace = true }
 tracing = { workspace = true }
-reqwest = { workspace = true }
 messages = { path = "../../crates/messages" }
 interfaces = { path = "../../crates/interfaces" }
 
 [dev-dependencies]
-basable-testkit = { workspace = true }
 basable-effecttest = { workspace = true }
+# The tests build their archives with pmtiles' own writer and read the
+# picture back.
+pmtiles = { version = "=0.28.0", default-features = false, features = ["write"] }
+png = "=0.18.1"

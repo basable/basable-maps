@@ -2,17 +2,48 @@ syntax = "proto3";
 
 package render.v1;
 
-// RenderService: the API of nanoservice `render`. Fill the
-// message fields; the build regenerates the Rust types and the Connect stubs.
+// RenderService: the API of nanoservice `render`. One picture of a map,
+// drawn on the server and answered in the response. The plain image
+// address for a page's <img> is `GET /api/static.png` (api/src/images.rs),
+// which takes the same things as a query string.
 service RenderService {
   rpc RenderStatic(RenderStaticRequest) returns (RenderStaticResponse);
 }
 
+// A pin on a place.
+message Marker {
+  double lon = 1;
+  double lat = 2;
+  // `#rrggbb`; empty is the default red.
+  string color = 3;
+  // An icon's name for the pin's head; empty is a white dot.
+  string icon = 4;
+  // Text under the pin; empty is none.
+  string label = 5;
+}
+
 message RenderStaticRequest {
-  // TODO: the request fields.
+  // The look document as JSON text: `{"preset":"dark","colors":{...}}`.
+  // Empty is the default look.
+  string look_json = 1;
+  // The view's centre.
+  double lon = 2;
+  double lat = 3;
+  // MapLibre's zoom.
+  double zoom = 4;
+  // The view's size in CSS pixels, as a live map's container has.
+  double width = 5;
+  double height = 6;
+  // Device pixels per CSS pixel; 0 is 1.
+  double ratio = 7;
+  repeated Marker markers = 8;
+  // The credit is drawn in the corner unless this is set; whoever sets it
+  // shows "© OpenStreetMap" beside the picture instead.
+  bool hide_attribution = 9;
 }
 
 message RenderStaticResponse {
-  // TODO: the response fields.
+  bytes png = 1;
+  uint32 width = 2;
+  uint32 height = 3;
 }
-

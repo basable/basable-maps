@@ -13,15 +13,19 @@ basable-messenger = { workspace = true }
 basable-externaleffect = { workspace = true }
 basable-app = { workspace = true }
 basable-processingobject = { workspace = true }
+# The look a request carries is checked where it is accepted. Under Bazel
+# the crate is a label (BUILD.bazel).
+basable-maps = { path = "../../crate" }
+object_store = { workspace = true }
+bytes = { workspace = true }
+sha2 = { workspace = true }
 tokio = { workspace = true }
 sqlx = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
 chrono = { workspace = true }
-rust_decimal = { workspace = true }
 tracing = { workspace = true }
-reqwest = { workspace = true }
 messages = { path = "../../crates/messages" }
 interfaces = { path = "../../crates/interfaces" }
 

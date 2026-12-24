@@ -13,6 +13,17 @@ pub const TYPE_KEY: i16 = 1;
 /// The public-id prefix: `prt_<base62>`; a duplicate panics at boot.
 pub const PUBLIC_ID_PREFIX: &str = "prt";
 
+/// What `Status::phase` says: where a print stands, in the words the API
+/// reports.
+pub mod phase {
+    /// Asked for, not drawn yet.
+    pub const RENDERING: &str = "rendering";
+    /// Its file is in the bucket.
+    pub const DONE: &str = "done";
+    /// It cannot be made; `failure` says why.
+    pub const FAILED: &str = "failed";
+}
+
 /// The declaration the store binds: name, key, prefix and the adapter.
 pub fn decl() -> ProcessingObjectType<Spec, Status, Adapter> {
     ProcessingObjectType::new("print", TYPE_KEY, PUBLIC_ID_PREFIX, Adapter)

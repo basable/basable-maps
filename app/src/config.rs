@@ -1,11 +1,11 @@
 //! Typed configuration. Read from the environment the Deployment sets
 //! (k8s/app/deployment.yaml): the database URL from the CNPG-minted Secret,
-//! the public base URL, the Kratos public URL, where the config seed is and
-//! which of its files apply. Per-nanoservice settings (a
-//! schedule's interval, a provider's endpoint) are added here as fields and
-//! passed to the nanoservice's constructor in main.rs; a variable nothing
-//! reads is not declared (the Kratos admin URL joins when an identity
-//! lookup needs it).
+//! the public base URL, where the config seed is and which of its files
+//! apply. There is no login (the plan says `auth: none`), so no Kratos
+//! address. The two nanoservices read their own settings (the buckets from
+//! the `object-storage` Secret, the limits of a picture, how long a print
+//! is kept) from the environment in their constructors; a variable nothing
+//! reads is not declared.
 
 use std::fmt;
 
@@ -18,8 +18,6 @@ pub struct Config {
     pub app: basable_app::Config,
     /// The public origin of this deployment (https://<host>).
     pub public_base_url: String,
-    /// Kratos public API, for session validation (whoami).
-    pub kratos_public_url: String,
     /// The declarative configuration seed: `config/base` in the repository,
     /// `/config/base` in the image (CONFIG_SEED_DIR).
     #[serde(default = "default_seed_dir")]
@@ -44,7 +42,6 @@ impl Config {
         Ok(Self {
             app: basable_app::Config::from_env()?,
             public_base_url: env("PUBLIC_BASE_URL")?,
-            kratos_public_url: env("KRATOS_PUBLIC_URL")?,
             config_seed_dir: std::env::var("CONFIG_SEED_DIR").ok().filter(|s| !s.is_empty()).unwrap_or_else(default_seed_dir),
             config_env: match std::env::var("CONFIG_ENV") {
                 Ok(v) if !v.is_empty() => v.parse().map_err(|_| ConfigError::Invalid("CONFIG_ENV", v))?,

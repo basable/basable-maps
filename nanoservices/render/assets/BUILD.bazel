@@ -1,0 +1,39 @@
+# What the renderer draws with, as one directory: the three Noto Sans
+# faces under ttf/ and the icons' SVGs under svg/. The app's image carries
+# it at /render-assets (app/BUILD.bazel) and the nanoservice reads it at
+# boot (RENDER_ASSETS_DIR); the tests read the same directory from the
+# build. Made at build, like the glyph ranges: the fonts are never
+# committed.
+load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+copy_to_directory(
+    name = "assets",
+    srcs = [
+        "//icons:svgs",
+        "@noto_sans//:NotoSans/full/ttf/NotoSans-Italic.ttf",
+        "@noto_sans//:NotoSans/full/ttf/NotoSans-Medium.ttf",
+        "@noto_sans//:NotoSans/full/ttf/NotoSans-Regular.ttf",
+    ],
+    out = "dir",
+    include_external_repositories = ["*"],
+    replace_prefixes = {
+        "icons/svg/": "svg/",
+        "NotoSans/full/ttf/": "ttf/",
+    },
+    root_paths = [""],
+    visibility = ["//visibility:public"],
+)
+
+pkg_files(
+    name = "files",
+    srcs = [":assets"],
+    prefix = "render-assets",
+)
+
+pkg_tar(
+    name = "layer",
+    srcs = [":files"],
+    visibility = ["//visibility:public"],
+)

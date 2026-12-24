@@ -5,7 +5,7 @@
     "connectrpc-codegen 0.9.0",
     "spreet 0.14.0"
   ],
-  "checksum": "5f8597e56d42e061215ec5cfb4bc9bc2321bfe78a1e5ee061a7bcf93cdc34d77",
+  "checksum": "1535adab7de2d0fd977d15cd9a4a9efe498f9126ea84663fe8a65a913526824a",
   "conditions": {
     "aarch64-apple-darwin": [
       "aarch64-apple-darwin"
@@ -13364,16 +13364,16 @@
             "target": "basable_publicid"
           },
           {
+            "id": "bytes 1.12.1",
+            "target": "bytes"
+          },
+          {
             "id": "chrono 0.4.45",
             "target": "chrono"
           },
           {
-            "id": "reqwest 0.13.5",
-            "target": "reqwest"
-          },
-          {
-            "id": "rust_decimal 1.43.0",
-            "target": "rust_decimal"
+            "id": "object_store 0.14.2",
+            "target": "object_store"
           },
           {
             "id": "serde 1.0.229",
@@ -13382,6 +13382,10 @@
           {
             "id": "serde_json 1.0.154",
             "target": "serde_json"
+          },
+          {
+            "id": "sha2 0.10.9",
+            "target": "sha2"
           },
           {
             "id": "sqlx 0.8.6",
@@ -15101,10 +15105,6 @@
             "target": "basable_core"
           },
           {
-            "id": "basable-db 0.12.0",
-            "target": "basable_db"
-          },
-          {
             "id": "basable-externaleffect 0.12.0",
             "target": "basable_externaleffect"
           },
@@ -15113,20 +15113,20 @@
             "target": "basable_messenger"
           },
           {
-            "id": "basable-publicid 0.12.0",
-            "target": "basable_publicid"
+            "id": "bytes 1.12.1",
+            "target": "bytes"
           },
           {
-            "id": "chrono 0.4.45",
-            "target": "chrono"
+            "id": "futures 0.3.34",
+            "target": "futures"
           },
           {
-            "id": "reqwest 0.13.5",
-            "target": "reqwest"
+            "id": "object_store 0.14.2",
+            "target": "object_store"
           },
           {
-            "id": "rust_decimal 1.43.0",
-            "target": "rust_decimal"
+            "id": "pmtiles 0.28.0",
+            "target": "pmtiles"
           },
           {
             "id": "serde 1.0.229",
@@ -15137,20 +15137,12 @@
             "target": "serde_json"
           },
           {
-            "id": "sqlx 0.8.6",
-            "target": "sqlx"
-          },
-          {
             "id": "tokio 1.54.1",
             "target": "tokio"
           },
           {
             "id": "tracing 0.1.44",
             "target": "tracing"
-          },
-          {
-            "id": "uuid 1.30.0",
-            "target": "uuid"
           }
         ],
         "deps_dev": [
@@ -15159,8 +15151,8 @@
             "target": "basable_effecttest"
           },
           {
-            "id": "basable-testkit 0.12.0",
-            "target": "basable_testkit"
+            "id": "png 0.18.1",
+            "target": "png"
           }
         ],
         "edition": "2024"
@@ -24889,13 +24881,13 @@
     "chrono 0.4.45",
     "connectrpc 0.9.1",
     "flate2 1.1.11",
+    "futures 0.3.34",
     "futures-util 0.3.34",
     "js-sys 0.3.98",
     "object_store 0.14.2",
     "pbf_font_tools 3.1.1",
     "pmtiles 0.28.0",
     "png 0.18.1",
-    "reqwest 0.13.5",
     "rust_decimal 1.43.0",
     "rustybuzz 0.20.1",
     "send_wrapper 0.6.0",

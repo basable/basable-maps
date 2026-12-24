@@ -1,13 +1,13 @@
-//! The in-memory simulator of bucket: idempotent by
-//! key, counts what landed, injects faults. Drives the effect audit and the
-//! integration tests; the receiver's store the audit's `landed_count`
-//! observes.
+//! The in-memory simulator of the bucket: objects by key, idempotent by
+//! key, with faults injected. Drives the effect audit and the integration
+//! tests; the receiver's store the audit's `landed_count` observes.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard};
 
 use basable_core::{BoxError, Ctx};
 use basable_externaleffect::{TransportError, definitive};
+use bytes::Bytes;
 
 use crate::effects::*;
 use crate::provider::Provider;
@@ -19,6 +19,8 @@ pub struct Simulator {
 
 #[derive(Default)]
 struct Inner {
+    /// What the bucket holds.
+    objects: HashMap<String, Bytes>,
     /// The distinct keys that landed, per operation.
     landed: HashMap<&'static str, HashSet<String>>,
     /// Per-operation fault: the next N calls fail this way.
@@ -37,6 +39,16 @@ pub enum Fault {
 impl Simulator {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// What is under a key, if anything.
+    pub fn object(&self, key: &str) -> Option<Bytes> {
+        self.lock().objects.get(key).cloned()
+    }
+
+    /// How many objects the bucket holds.
+    pub fn objects(&self) -> usize {
+        self.lock().objects.len()
     }
 
     /// How many distinct keys landed for an operation.
@@ -59,7 +71,9 @@ impl Simulator {
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    fn apply(&self, op: &'static str, key: &str) -> Result<(), BoxError> {
+    // The fault to apply to this call, if one is waiting; a refusal is
+    // answered here, before anything lands.
+    fn begin(&self, op: &'static str, key: &str) -> Result<Option<Fault>, BoxError> {
         let mut inner = self.lock();
         let fault = match inner.faults.get_mut(op) {
             Some((f, n)) if *n > 0 => {
@@ -72,24 +86,30 @@ impl Simulator {
             return Err(definitive(format!("{op}: refused")));
         }
         inner.landed.entry(op).or_default().insert(key.to_owned());
-        if let Some(Fault::AckLoss) = fault {
-            return Err(TransportError::wrap(format!("{op}: connection reset after the write")));
+        Ok(fault)
+    }
+
+    fn end(op: &'static str, fault: Option<Fault>) -> Result<(), BoxError> {
+        match fault {
+            Some(Fault::AckLoss) => Err(TransportError::wrap(format!("{op}: connection reset after the write"))),
+            _ => Ok(()),
         }
-        Ok(())
     }
 }
 
 impl Provider for Simulator {
     async fn put_print(&self, _ctx: Ctx, args: PutPrintArgs) -> Result<PutPrintResult, BoxError> {
-        self.apply("put_print", &args.key)?;
-        Ok(PutPrintResult {
-            provider_id: args.key.clone(),
-        })
+        let fault = self.begin("put_print", &args.key)?;
+        let bytes = args.png.len() as u64;
+        self.lock().objects.insert(args.key, args.png);
+        Simulator::end("put_print", fault)?;
+        Ok(PutPrintResult { bytes })
     }
+
     async fn delete_print(&self, _ctx: Ctx, args: DeletePrintArgs) -> Result<DeletePrintResult, BoxError> {
-        self.apply("delete_print", &args.key)?;
-        Ok(DeletePrintResult {
-            provider_id: args.key.clone(),
-        })
+        let fault = self.begin("delete_print", &args.key)?;
+        self.lock().objects.remove(&args.key);
+        Simulator::end("delete_print", fault)?;
+        Ok(DeletePrintResult {})
     }
 }

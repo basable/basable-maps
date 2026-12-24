@@ -3,19 +3,20 @@
 //! `proto/`, validates each request, converts the buffa request into the
 //! plain `messages` struct, sends it through its generated sender, converts
 //! the answer back, and maps `AppError` to a Connect code
-//! (`basable_connect`). Raw webhook routes live beside the Connect router in
-//! `webhooks/` and verify the provider's signature before ONE messenger send.
+//! (`basable_connect`). Raw routes live beside the Connect router: the
+//! picture by its address (`images.rs`, `GET /api/static.png`) and, should
+//! the project gain one, inbound webhooks (`webhooks/`), each ONE
+//! messenger send.
 //!
-//! Kratos sessions are validated by `basable_auth`'s tower layer mounted in
-//! `app/src/main.rs`; a handler reads the caller from `ctx.user_id()`.
-
-// A rendered skeleton has stubs nothing calls yet; the allow goes once the
-// bodies are filled.
-#![allow(dead_code)]
+//! There is no login: the plan says `auth: none`, so `app/src/main.rs`
+//! mounts no session layer and every route is public. What bounds a caller
+//! is what a picture may cost (`render`'s limits).
 
 use basable_connect::ConnectRouter;
-use basable_core::AppError;
 
+pub mod cors;
+pub mod images;
+mod picture;
 pub mod services;
 pub mod webhooks;
 
@@ -46,19 +47,12 @@ impl Api {
         connect
     }
 
-    /// The raw (non-Connect) routes: inbound webhooks.
+    /// The raw (non-Connect) routes: the picture by its address, and
+    /// inbound webhooks.
     pub fn raw_routes<R>(&'static self, router: &'static R) -> axum::Router
     where
         R: interfaces::ApiRoutes + Send + Sync + 'static,
     {
-        webhooks::routes(self, router)
+        images::routes(router).merge(webhooks::routes(self, router))
     }
-}
-
-/// The error a step the agent has not filled in yet answers with, so the
-/// skeleton deploys green instead of panicking. `regex_search
-/// unimplemented_step` lists what is left.
-pub(crate) fn unimplemented_step(step: &'static str) -> AppError {
-    tracing::warn!(step, "unimplemented step reached");
-    AppError::unimplemented(step)
 }

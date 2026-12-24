@@ -1,13 +1,13 @@
-//! The in-memory simulator of tiles: idempotent by
-//! key, counts what landed, injects faults. Drives the effect audit and the
-//! integration tests; the receiver's store the audit's `landed_count`
-//! observes.
+//! The in-memory simulator of the bucket: objects by key, read by range,
+//! with faults injected. Drives the effect audit and the tests; the
+//! receiver's store the audit's `landed_count` observes.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard};
 
 use basable_core::{BoxError, Ctx};
 use basable_externaleffect::{TransportError, definitive};
+use bytes::Bytes;
 
 use crate::effects::*;
 use crate::provider::Provider;
@@ -19,15 +19,19 @@ pub struct Simulator {
 
 #[derive(Default)]
 struct Inner {
+    /// What the bucket holds.
+    objects: HashMap<String, Bytes>,
     /// The distinct keys that landed, per operation.
     landed: HashMap<&'static str, HashSet<String>>,
+    /// How many calls reached the bucket, per operation: what a cache saves.
+    calls: HashMap<&'static str, u64>,
     /// Per-operation fault: the next N calls fail this way.
     faults: HashMap<&'static str, (Fault, u32)>,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub enum Fault {
-    /// A transport failure after the write landed (ack loss): a
+    /// A transport failure after the call landed (ack loss): a
     /// `TransportError`, which every classifier holds ambiguous.
     AckLoss,
     /// A structured refusal before anything landed: `definitive(..)`.
@@ -39,6 +43,11 @@ impl Simulator {
         Self::default()
     }
 
+    /// Puts an object into the bucket.
+    pub fn put(&self, key: impl Into<String>, bytes: impl Into<Bytes>) {
+        self.lock().objects.insert(key.into(), bytes.into());
+    }
+
     /// How many distinct keys landed for an operation.
     pub fn landed_count(&self, op: &'static str) -> usize {
         self.lock().landed.get(op).map_or(0, HashSet::len)
@@ -47,6 +56,11 @@ impl Simulator {
     /// Whether `key` landed for an operation.
     pub fn landed(&self, op: &'static str, key: &str) -> bool {
         self.lock().landed.get(op).is_some_and(|k| k.contains(key))
+    }
+
+    /// How many calls of an operation reached the bucket.
+    pub fn calls(&self, op: &'static str) -> u64 {
+        self.lock().calls.get(op).copied().unwrap_or(0)
     }
 
     pub fn inject(&self, op: &'static str, fault: Fault, times: u32) {
@@ -61,6 +75,7 @@ impl Simulator {
 
     fn apply(&self, op: &'static str, key: &str) -> Result<(), BoxError> {
         let mut inner = self.lock();
+        *inner.calls.entry(op).or_default() += 1;
         let fault = match inner.faults.get_mut(op) {
             Some((f, n)) if *n > 0 => {
                 *n -= 1;
@@ -73,7 +88,7 @@ impl Simulator {
         }
         inner.landed.entry(op).or_default().insert(key.to_owned());
         if let Some(Fault::AckLoss) = fault {
-            return Err(TransportError::wrap(format!("{op}: connection reset after the write")));
+            return Err(TransportError::wrap(format!("{op}: connection reset after the call")));
         }
         Ok(())
     }
@@ -81,9 +96,16 @@ impl Simulator {
 
 impl Provider for Simulator {
     async fn read_range(&self, _ctx: Ctx, args: ReadRangeArgs) -> Result<ReadRangeResult, BoxError> {
-        self.apply("read_range", &args.key)?;
-        Ok(ReadRangeResult {
-            provider_id: args.key.clone(),
-        })
+        self.apply("read_range", &args.key())?;
+        let inner = self.lock();
+        let Some(object) = inner.objects.get(&args.object) else {
+            return Ok(ReadRangeResult { bytes: None });
+        };
+        let start = (args.offset as usize).min(object.len());
+        let end = match args.length {
+            Some(length) => (start + length).min(object.len()),
+            None => object.len(),
+        };
+        Ok(ReadRangeResult { bytes: Some(object.slice(start..end)) })
     }
 }

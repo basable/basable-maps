@@ -94,3 +94,12 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "j
 http = "1"
 futures = "0.3"
 dashmap = "6"
+# The buckets, for the API's two nanoservices: the client the tool pins
+# (tool/Cargo.toml), so one version and one set of features serve both.
+object_store = { version = "=0.14.2", default-features = false, features = ["aws", "http"] }
+# The archive reader's backend trait, which `render` implements over its
+# range-read adapter; the crate's pin.
+pmtiles = { version = "=0.28.0", default-features = false }
+bytes = "1"
+# A print's identity is the hash of its request.
+sha2 = "0.10"

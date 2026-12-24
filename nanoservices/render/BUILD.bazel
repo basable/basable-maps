@@ -1,15 +1,23 @@
-# Never edited by hand: sources are globbed and dependencies come from
-# Cargo.toml through all_crate_deps() (tools/rust.bzl).
+# Sources are globbed and dependencies come from Cargo.toml through
+# all_crate_deps() (tools/rust.bzl). The labels are the workspace's own
+# crates, and what the tests draw with: the faces and the icons the build
+# already has.
 load("//tools:rust.bzl", "nanoservice_crate")
 
 nanoservice_crate(
     name = "render",
-    deps = [
-        "//crates/messages",
-        "//crates/interfaces",
-    ],
     data = [
-        "//db/app:migrations",
         "//config:seed",
+        "//db/app:migrations",
+        "//nanoservices/render/assets",
+    ],
+    env = {
+        "RENDER_ASSETS_DIR": "$(rootpath //nanoservices/render/assets)",
+    },
+    deps = [
+        "//crate:basable_maps",
+        "//crates/interfaces",
+        "//crates/messages",
+        "//render:basable_maps_render",
     ],
 )

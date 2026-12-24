@@ -17,7 +17,8 @@ audit!(put_print, || async {
     Harness::new(
         calls.put_print.clone(),
         || PutPrintArgs {
-            key: "put_print-1".into(),
+            key: "prints/prt_audit.png".into(),
+            png: bytes::Bytes::from_static(b"\x89PNG"),
         },
         move || {
             let sim = landed.clone();
@@ -46,7 +47,7 @@ audit!(delete_print, || async {
     Harness::new(
         calls.delete_print.clone(),
         || DeletePrintArgs {
-            key: "delete_print-1".into(),
+            key: "prints/prt_audit.png".into(),
         },
         move || {
             let sim = landed.clone();

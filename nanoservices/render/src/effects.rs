@@ -2,18 +2,18 @@
 //! this nanoservice makes, with the strategy the plan declared (the
 //! Directive §6). `send` is the ONE dispatch path; a raw provider call
 //! anywhere else fails review. Audited one by one in tests/effects_audit.rs.
+//!
+//! `render` makes one call: a byte range of an object in the public
+//! bucket, where the tiles are. A read changes nothing, so it is
+//! idempotent in the plainest sense, and a failed one is simply asked again.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-#[allow(unused_imports)]
-use basable_externaleffect::{
-    Adapter, Call, Classifier, DeclaredResolution, LateCall, SlotIdentity, Strategy,
-    intent_age_fn, key_fn, lookup_fn, provider_id_fn, resolve_by_lookup, resolve_keyed_fn,
-    send_fn,
-};
+use basable_externaleffect::{Adapter, Call, Classifier, LateCall, Strategy, key_fn, send_fn};
+use bytes::Bytes;
 
-use crate::provider::{HttpProvider, NoopProvider, Provider};
+use crate::provider::{BucketProvider, NoopProvider, Provider};
 
 /// The validated adapter set, built once at construction. Each call is
 /// shared (`Arc`) so the audit can hold the very handle production
@@ -22,34 +22,51 @@ pub struct Calls {
     pub read_range: Arc<Call<ReadRangeArgs, ReadRangeArgs, ReadRangeResult>>,
 }
 
-/// Arguments of `read_range` (tiles). Everything `key` and `send`
-/// derive from must be here, durable before the send.
+/// Arguments of `read_range` (tiles): which bytes of which object.
 #[derive(Debug, Clone)]
 pub struct ReadRangeArgs {
-    /// The deterministic identity of this effect (never a retry count).
-    pub key: String,
-    // TODO: the payload.
+    /// The object's key under the bucket.
+    pub object: String,
+    pub offset: u64,
+    /// How many bytes; `None` is the whole object, for a small document.
+    pub length: Option<usize>,
+}
+
+impl ReadRangeArgs {
+    /// The deterministic identity of this read: the same bytes of the same
+    /// object, whoever asks and however often.
+    pub fn key(&self) -> String {
+        match self.length {
+            Some(length) => format!("{}@{}+{}", self.object, self.offset, length),
+            None => format!("{}@all", self.object),
+        }
+    }
 }
 
 /// What `read_range` returns.
 #[derive(Debug, Clone)]
 pub struct ReadRangeResult {
-    /// The provider's id for what landed (its receipt, its object id).
-    pub provider_id: String,
-    // TODO: the rest of the provider's answer.
+    /// The bytes, fewer than asked where the object ends first; `None`
+    /// when there is no such object, which for a cell is an answer (the
+    /// build has nothing there), not a failure.
+    pub bytes: Option<Bytes>,
 }
 
 impl Calls {
     /// Picks the provider from the environment, once, at construction: the
-    /// HTTP client when the credential is set, the noop otherwise.
+    /// public bucket when the platform's `object-storage` Secret names one
+    /// (`S3_PUBLIC_BUCKET` with the `AWS_*` variables), the noop otherwise.
     pub fn from_env() -> Self {
-        match std::env::var("RENDER_PROVIDER_TOKEN") {
-            Ok(token) if !token.is_empty() => Calls::new(Arc::new(HttpProvider {
-                base_url: std::env::var("RENDER_PROVIDER_URL").unwrap_or_default(),
-                client: reqwest::Client::new(),
-                token,
-            })),
-            _ => Calls::new(Arc::new(NoopProvider)),
+        match BucketProvider::from_env() {
+            Ok(Some(provider)) => Calls::new(Arc::new(provider)),
+            Ok(None) => {
+                tracing::warn!("render: S3_PUBLIC_BUCKET is not set, so no tiles can be read; every picture will be refused");
+                Calls::new(Arc::new(NoopProvider))
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "render: the bucket's configuration is not usable; every picture will be refused");
+                Calls::new(Arc::new(NoopProvider))
+            }
         }
     }
 
@@ -59,7 +76,7 @@ impl Calls {
             read_range: Arc::new(
                 Call::new(Adapter {
                     operation: "read_range".into(),
-                    key: Some(key_fn(|a: &ReadRangeArgs| a.key.clone())),
+                    key: Some(key_fn(|a: &ReadRangeArgs| a.key())),
                     send: {
                         let p = Arc::clone(&provider);
                         send_fn(move |ctx, args: ReadRangeArgs| {

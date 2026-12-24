@@ -7,7 +7,7 @@
 //! under config/base applied in one transaction, exit 3 when it cannot be)
 //! → one pool per stateful nanoservice → build every component → the
 //! concrete AppMessenger, leaked as `&'static` → the Connect router, the raw
-//! routes, the auth layer, the workers → run, joining every loop on SIGTERM.
+//! routes, the workers → run, joining every loop on SIGTERM.
 //! Migrations are the dbmate Job's (k8s/dbmate); the app never migrates.
 //!
 //! The scaffolder wires each nanoservice between the markers; edit outside
@@ -22,7 +22,7 @@ use std::fmt;
 use std::path::Path;
 use std::process::ExitCode;
 
-use basable_app::{App, Validator};
+use basable_app::App;
 use basable_config::{ConfigTypesBuilder, Repository as ConfigRepository, load_seed};
 use messenger::AppMessenger;
 
@@ -90,10 +90,12 @@ async fn run() -> Result<(), BootError> {
     )));
     let api: &'static api::Api = router.api();
 
+    // No session layer: the plan says `auth: none`. The map is public and
+    // so is its API; what bounds a caller is what a picture may cost
+    // (`render`'s limits). Pages on other origins may call it (api::cors).
     app.serve()
-        .connect(api.connect_router(router))
+        .raw(api::cors::open(api.connect_router(router).into_axum()))
         .raw(api.raw_routes(router))
-        .auth(Validator::kratos(&cfg.kratos_public_url).public_prefixes(["/api/webhooks/"]))
         .components(router)
         .run()
         .await

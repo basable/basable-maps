@@ -2,26 +2,74 @@ syntax = "proto3";
 
 package print.v1;
 
-// PrintService: the API of nanoservice `print`. Fill the
-// message fields; the build regenerates the Rust types and the Connect stubs.
+// PrintService: the API of nanoservice `print`. A print is a picture too
+// large to answer in a response: it is asked for, drawn in the background,
+// and fetched from the address the print carries once it is done. The same
+// request is the same print, so asking twice costs one drawing.
 service PrintService {
   rpc CreatePrint(CreatePrintRequest) returns (CreatePrintResponse);
   rpc GetPrint(GetPrintRequest) returns (GetPrintResponse);
 }
 
+// A pin on a place.
+message Marker {
+  double lon = 1;
+  double lat = 2;
+  // `#rrggbb`; empty is the default red.
+  string color = 3;
+  // An icon's name for the pin's head; empty is a white dot.
+  string icon = 4;
+  // Text under the pin; empty is none.
+  string label = 5;
+}
+
+// A print and where it stands.
+message Print {
+  // `prt_...`.
+  string id = 1;
+  // `rendering`, `done` or `failed`.
+  string phase = 2;
+  // Where the PNG is, once the phase is `done`.
+  string url = 3;
+  int64 bytes = 4;
+  int32 width_px = 5;
+  int32 height_px = 6;
+  // Why it failed.
+  string failure = 7;
+  int64 created_at_ms = 8;
+  // When the file is taken down.
+  int64 expires_at_ms = 9;
+}
+
 message CreatePrintRequest {
-  // TODO: the request fields.
+  // The look document as JSON text; empty is the default look.
+  string look_json = 1;
+  // The centre of what the paper shows.
+  double lon = 2;
+  double lat = 3;
+  // MapLibre's zoom of the view the paper shows.
+  double zoom = 4;
+  // The picture's size on paper.
+  double width_mm = 5;
+  double height_mm = 6;
+  // Dots per inch; 0 is 300.
+  double dpi = 7;
+  // How large the style's widths and text are on the paper; 0 is 1, which
+  // draws a CSS pixel as 1/96 inch. A preview `w` CSS pixels wide is
+  // enlarged exactly by `width_mm / 25.4 * 96 / w`.
+  double scale = 8;
+  repeated Marker markers = 9;
+  bool hide_attribution = 10;
 }
 
 message CreatePrintResponse {
-  // TODO: the response fields.
+  Print print = 1;
 }
 
 message GetPrintRequest {
-  // TODO: the request fields.
+  string id = 1;
 }
 
 message GetPrintResponse {
-  // TODO: the response fields.
+  Print print = 1;
 }
-

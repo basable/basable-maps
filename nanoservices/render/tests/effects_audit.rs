@@ -17,7 +17,9 @@ audit!(read_range, || async {
     Harness::new(
         calls.read_range.clone(),
         || ReadRangeArgs {
-            key: "read_range-1".into(),
+            object: "tiles/20261223/world.pmtiles".into(),
+            offset: 0,
+            length: Some(16_384),
         },
         move || {
             let sim = landed.clone();

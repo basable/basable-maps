@@ -2,18 +2,19 @@
 //! this nanoservice makes, with the strategy the plan declared (the
 //! Directive §6). `send` is the ONE dispatch path; a raw provider call
 //! anywhere else fails review. Audited one by one in tests/effects_audit.rs.
+//!
+//! A print's file lives under a key made from the print's id, and the
+//! same print is always the same bytes for a build of the tiles, so
+//! writing it twice leaves what writing it once does, and so does
+//! deleting it twice: both are idempotent by their key.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-#[allow(unused_imports)]
-use basable_externaleffect::{
-    Adapter, Call, Classifier, DeclaredResolution, LateCall, SlotIdentity, Strategy,
-    intent_age_fn, key_fn, lookup_fn, provider_id_fn, resolve_by_lookup, resolve_keyed_fn,
-    send_fn,
-};
+use basable_externaleffect::{Adapter, Call, Classifier, LateCall, Strategy, key_fn, send_fn};
+use bytes::Bytes;
 
-use crate::provider::{HttpProvider, NoopProvider, Provider};
+use crate::provider::{BucketProvider, NoopProvider, Provider};
 
 /// The validated adapter set, built once at construction. Each call is
 /// shared (`Arc`) so the audit can hold the very handle production
@@ -23,51 +24,50 @@ pub struct Calls {
     pub delete_print: Arc<Call<DeletePrintArgs, DeletePrintArgs, DeletePrintResult>>,
 }
 
-/// Arguments of `put_print` (bucket). Everything `key` and `send`
-/// derive from must be here, durable before the send.
+/// Arguments of `put_print` (bucket).
 #[derive(Debug, Clone)]
 pub struct PutPrintArgs {
-    /// The deterministic identity of this effect (never a retry count).
+    /// The object's key in the public bucket, `prints/<public id>.png`:
+    /// the deterministic identity of this effect.
     pub key: String,
-    // TODO: the payload.
+    /// The PNG.
+    pub png: Bytes,
 }
 
 /// What `put_print` returns.
 #[derive(Debug, Clone)]
 pub struct PutPrintResult {
-    /// The provider's id for what landed (its receipt, its object id).
-    pub provider_id: String,
-    // TODO: the rest of the provider's answer.
+    /// How many bytes are under the key now.
+    pub bytes: u64,
 }
 
-/// Arguments of `delete_print` (bucket). Everything `key` and `send`
-/// derive from must be here, durable before the send.
+/// Arguments of `delete_print` (bucket).
 #[derive(Debug, Clone)]
 pub struct DeletePrintArgs {
-    /// The deterministic identity of this effect (never a retry count).
+    /// The object's key in the public bucket.
     pub key: String,
-    // TODO: the payload.
 }
 
-/// What `delete_print` returns.
+/// What `delete_print` returns: it returns at all only once the bucket
+/// said there is nothing under the key.
 #[derive(Debug, Clone)]
-pub struct DeletePrintResult {
-    /// The provider's id for what landed (its receipt, its object id).
-    pub provider_id: String,
-    // TODO: the rest of the provider's answer.
-}
+pub struct DeletePrintResult {}
 
 impl Calls {
     /// Picks the provider from the environment, once, at construction: the
-    /// HTTP client when the credential is set, the noop otherwise.
+    /// public bucket when the platform's `object-storage` Secret names one
+    /// (`S3_PUBLIC_BUCKET` with the `AWS_*` variables), the noop otherwise.
     pub fn from_env() -> Self {
-        match std::env::var("PRINT_PROVIDER_TOKEN") {
-            Ok(token) if !token.is_empty() => Calls::new(Arc::new(HttpProvider {
-                base_url: std::env::var("PRINT_PROVIDER_URL").unwrap_or_default(),
-                client: reqwest::Client::new(),
-                token,
-            })),
-            _ => Calls::new(Arc::new(NoopProvider)),
+        match BucketProvider::from_env() {
+            Ok(Some(provider)) => Calls::new(Arc::new(provider)),
+            Ok(None) => {
+                tracing::warn!("print: S3_PUBLIC_BUCKET is not set, so no print can be stored; every print will wait");
+                Calls::new(Arc::new(NoopProvider))
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "print: the bucket's configuration is not usable; every print will wait");
+                Calls::new(Arc::new(NoopProvider))
+            }
         }
     }
 
@@ -86,7 +86,8 @@ impl Calls {
                         })
                     },
                     classify: Some(Classifier::transport()),
-                    call_timeout: Duration::from_secs(30),
+                    // A poster is tens of megabytes on its way to the bucket.
+                    call_timeout: Duration::from_secs(300),
                     irreversible: false,
                     late_call: LateCall::Convergent,
                     strategy: Strategy::Idempotent,

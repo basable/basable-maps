@@ -7,8 +7,12 @@ database URL from the environment.
 load("@crates//:defs.bzl", "aliases", "all_crate_deps")
 load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
 
-def nanoservice_crate(name, deps = [], data = []):
-    """One nanoservice crate: the library, its unit tests and its integration tests."""
+def nanoservice_crate(name, deps = [], data = [], env = {}):
+    """One nanoservice crate: the library, its unit tests and its integration tests.
+
+    `env` is set for the integration tests, with `$(rootpath ...)` of a
+    label in `data` expanded: where a test finds a file the build made.
+    """
     rust_library(
         name = name,
         srcs = native.glob(["src/**/*.rs"]),
@@ -32,6 +36,7 @@ def nanoservice_crate(name, deps = [], data = []):
             srcs = [src],
             aliases = aliases(),
             data = data,
+            env = env,
             deps = [":" + name] + all_crate_deps(normal = True, normal_dev = True) + deps,
             proc_macro_deps = all_crate_deps(proc_macro = True, proc_macro_dev = True),
             env_inherit = ["TEST_DATABASE_URL"],

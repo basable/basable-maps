@@ -3,20 +3,23 @@
 //! Read `AGENTS.md` in this directory and `docs/DIRECTIVE.md` before editing.
 //! What this nanoservice owns is what it is: 1 processing-object
 //! type(s), 0 plain table(s), 2 external call(s).
+//!
+//! A print is a picture too large to answer in a response. Its request is
+//! its identity: the same look, view, paper and markers are the same
+//! print, so asking twice costs one drawing. `render` draws it; this
+//! nanoservice owns its lifecycle and its file.
 
-// A rendered skeleton has stubs nothing calls yet; the allow goes once the
-// bodies are filled.
-#![allow(dead_code)]
+use std::time::Duration;
 
-use basable_core::AppError;
 use basable_db::{NanoPool, Nanoservice, Stateful};
 
-pub mod handlers;
 pub mod effects;
+pub mod handlers;
+mod picture;
 pub mod provider;
 pub mod simulator;
-pub mod worker;
 pub mod types;
+pub mod worker;
 
 /// The schema marker: this nanoservice owns `nano_print` and gets a
 /// pool bound to it (`SET ROLE nano_print`). A cross-schema query
@@ -27,6 +30,40 @@ impl Nanoservice for Schema {
 }
 impl Stateful for Schema {}
 
+/// What a deployment decides about prints. The same on every replica.
+#[derive(Debug, Clone)]
+pub struct Settings {
+    /// How long a print's file is kept (`PRINT_RETENTION_HOURS`): long
+    /// enough to fetch it and send it to a printer, short enough that
+    /// nobody's map of where they live stays around.
+    pub retention: Duration,
+    /// The most pixels a print may have (`PRINT_MAX_PIXELS`), the same
+    /// number `render` holds itself to: a request over it is refused when
+    /// it is made, not after it has waited its turn.
+    pub max_pixels: u64,
+    /// The public address of the bucket (`S3_PUBLIC_URL`), which a done
+    /// print's address starts with.
+    pub public_url: String,
+}
+
+impl Default for Settings {
+    fn default() -> Settings {
+        Settings { retention: Duration::from_secs(7 * 24 * 3600), max_pixels: 160_000_000, public_url: String::new() }
+    }
+}
+
+impl Settings {
+    pub fn from_env() -> Settings {
+        let d = Settings::default();
+        let number = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0);
+        Settings {
+            retention: number("PRINT_RETENTION_HOURS").map(|h| Duration::from_secs(h * 3600)).unwrap_or(d.retention),
+            max_pixels: number("PRINT_MAX_PIXELS").unwrap_or(d.max_pixels),
+            public_url: std::env::var("S3_PUBLIC_URL").unwrap_or_default().trim_end_matches('/').to_owned(),
+        }
+    }
+}
+
 /// The component. One value per process, shared by every handler and worker
 /// (`&self` everywhere; in-memory state, if any, behind `std::sync::Mutex`
 /// or atomics and never held across an `.await`).
@@ -34,6 +71,7 @@ pub struct Print {
     pub(crate) pool: NanoPool<Schema>,
     pub(crate) calls: effects::Calls,
     pub(crate) print_store: types::print::Store,
+    pub(crate) settings: Settings,
 }
 
 impl Print {
@@ -41,14 +79,23 @@ impl Print {
     /// Binding a type's store checks its migration ran; a missing one is a
     /// boot failure, which is the right time to find out.
     pub async fn new(_app: &basable_app::App, pool: NanoPool<Schema>) -> Self {
+        // Production wires the bucket; tests wire the simulator.
+        Print::with(pool, effects::Calls::from_env(), Settings::from_env()).await
+    }
+
+    /// The component over the given adapters and settings.
+    pub async fn with(pool: NanoPool<Schema>, calls: effects::Calls, settings: Settings) -> Self {
         Self {
             pool: pool.clone(),
-            // Production wires the real provider; tests wire the simulator.
-            calls: effects::Calls::from_env(),
-            print_store: types::print::Store::bind(&pool, types::print::decl())
-                .await
-                .expect("print: bind type print (the migration must have run)"),
+            calls,
+            print_store: types::print::Store::bind(&pool, types::print::decl()).await.expect("print: bind type print (the migration must have run)"),
+            settings,
         }
+    }
+
+    /// The store of the `print` type, for a test that drives it.
+    pub fn print_store(&self) -> &types::print::Store {
+        &self.print_store
     }
 }
 
@@ -67,12 +114,4 @@ where
             .worker(types::print::worker(router, self))
             .ticker(basable_app::Ticker::new("sweep_expired", std::time::Duration::from_secs(3600), move |ctx| Box::pin(self.tick_sweep_expired(ctx, sender))))
     }
-}
-
-/// The error a step not filled in yet answers with, so the skeleton deploys
-/// green instead of panicking. `regex_search unimplemented_step` lists what
-/// is left.
-pub(crate) fn unimplemented_step(step: &'static str) -> AppError {
-    tracing::warn!(step, "unimplemented step reached");
-    AppError::unimplemented(step)
 }
