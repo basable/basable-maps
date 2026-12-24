@@ -1,11 +1,23 @@
-# The root the workflow renders with `kustomize build --enable-helm`. Two
-# resources, both the tool's image: the Job that runs on every deploy and
-# the monthly CronJob. No Deployment, Service or HTTPRoute: nothing serves
-# a request; the bucket does, and the platform serves the site at /. The
-# Render step pins the image by name to the digest the run pushed.
+# The root the workflow renders with `kustomize build --enable-helm`. There
+# is no `images:` block to maintain: the Render step pins each built image
+# (the app's, the migrations', the publishing tool's) by NAME to the digest
+# the run pushed; upstream images (CNPG, Postgres) pass through pinned by
+# their own tags.
+#
+# In apply-wave order: the network rules, the CNPG operator and the
+# database (-2); the migrations and the publish that runs on every deploy,
+# with the monthly CronJob (0); the app, its Service and the HTTPRoute (1).
+# The platform serves the site at / from the bucket, so nothing here does.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
+  - network.yaml
+  - cnpg/
+  - postgres/cluster.yaml
+  - dbmate/job.yaml
   - job.yaml
   - cronjob.yaml
+  - app/deployment.yaml
+  - app/service.yaml
+  - httproute.yaml
