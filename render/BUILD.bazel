@@ -1,0 +1,49 @@
+# The renderer: a library and its tests. The integration tests draw the
+# crate's own styles over tiles built in the test, with the Noto Sans faces
+# and the icons the build already has, and decode the PNG they get.
+load("@crates//:defs.bzl", "aliases", "all_crate_deps")
+load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
+
+exports_files(["Cargo.toml"], visibility = ["//visibility:public"])
+
+rust_library(
+    name = "basable_maps_render",
+    srcs = glob(["src/**/*.rs"]),
+    aliases = aliases(),
+    crate_name = "basable_maps_render",
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(normal = True),
+)
+
+rust_test(
+    name = "basable_maps_render_test",
+    crate = ":basable_maps_render",
+    deps = all_crate_deps(normal_dev = True),
+)
+
+FONTS = [
+    "@noto_sans//:NotoSans/full/ttf/NotoSans-Italic.ttf",
+    "@noto_sans//:NotoSans/full/ttf/NotoSans-Medium.ttf",
+    "@noto_sans//:NotoSans/full/ttf/NotoSans-Regular.ttf",
+]
+
+rust_test(
+    name = "render_test",
+    srcs = ["tests/render.rs"],
+    aliases = aliases(),
+    crate_root = "tests/render.rs",
+    data = FONTS + ["//icons:svg/cafe.svg"],
+    env = {
+        "FONT_REGULAR": "$(rootpath @noto_sans//:NotoSans/full/ttf/NotoSans-Regular.ttf)",
+        "FONT_MEDIUM": "$(rootpath @noto_sans//:NotoSans/full/ttf/NotoSans-Medium.ttf)",
+        "FONT_ITALIC": "$(rootpath @noto_sans//:NotoSans/full/ttf/NotoSans-Italic.ttf)",
+        "ICON_CAFE": "$(rootpath //icons:svg/cafe.svg)",
+    },
+    deps = [
+        ":basable_maps_render",
+        "//crate:basable_maps",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)

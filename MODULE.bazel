@@ -54,6 +54,7 @@ crate.from_cargo(
         "//crate:Cargo.toml",
         "//tool:Cargo.toml",
         "//assets:Cargo.toml",
+        "//render:Cargo.toml",
     ],
     supported_platform_triples = [
         "aarch64-apple-darwin",

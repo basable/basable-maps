@@ -2,7 +2,7 @@
   "binary_crates": [
     "spreet 0.14.0"
   ],
-  "checksum": "bf0f70dfdc730a787a0296d706deeb624294c7d94014bdd84629d7af85bbcc58",
+  "checksum": "6420c615632878b421516b692a99b69ec2917cad3334f0a043dd70b2a12b5fd6",
   "conditions": {
     "aarch64-apple-darwin": [
       "aarch64-apple-darwin"
@@ -924,6 +924,50 @@
       "name": "basable-maps-assets",
       "repository": null,
       "targets": [],
+      "version": "0.1.0"
+    },
+    "basable-maps-render 0.1.0": {
+      "common_attrs": {
+        "deps": [
+          {
+            "id": "png 0.18.1",
+            "target": "png"
+          },
+          {
+            "id": "rustybuzz 0.20.1",
+            "target": "rustybuzz"
+          },
+          {
+            "id": "serde_json 1.0.154",
+            "target": "serde_json"
+          },
+          {
+            "id": "tiny-skia 0.12.0",
+            "target": "tiny_skia"
+          },
+          {
+            "id": "usvg 0.49.0",
+            "target": "usvg"
+          }
+        ],
+        "edition": "2024"
+      },
+      "library_target_name": "basable_maps_render",
+      "license": "MIT OR Apache-2.0",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "basable-maps-render",
+      "repository": null,
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "basable_maps_render",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
       "version": "0.1.0"
     },
     "basable-maps-tool 0.1.0": {
@@ -1926,6 +1970,40 @@
         }
       ],
       "version": "0.8.7"
+    },
+    "core_maths 0.1.1": {
+      "common_attrs": {
+        "deps": [
+          {
+            "id": "libm 0.2.16",
+            "target": "libm"
+          }
+        ],
+        "edition": "2015"
+      },
+      "library_target_name": "core_maths",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "core_maths",
+      "package_url": "https://github.com/robertbastian/core_maths",
+      "repository": {
+        "Http": {
+          "sha256": "77745e017f5edba1a9c1d854f6f3a52dac8a12dd5af5d2f54aecf61e43d80d30",
+          "url": "https://static.crates.io/crates/core_maths/0.1.1/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "core_maths",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.1.1"
     },
     "cpufeatures 0.2.17": {
       "common_attrs": {
@@ -6192,6 +6270,48 @@
       ],
       "version": "1.26.1"
     },
+    "libm 0.2.16": {
+      "build_script_attrs": {},
+      "common_attrs": {
+        "crate_features": [
+          "arch",
+          "default"
+        ],
+        "edition": "2021",
+        "extra_deps": [
+          ":build_script_build"
+        ]
+      },
+      "library_target_name": "libm",
+      "license": "MIT",
+      "license_file": "LICENSE.txt",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "libm",
+      "package_url": "https://github.com/rust-lang/compiler-builtins",
+      "repository": {
+        "Http": {
+          "sha256": "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981",
+          "url": "https://static.crates.io/crates/libm/0.2.16/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "libm",
+            "crate_root": "src/lib.rs"
+          }
+        },
+        {
+          "BuildScript": {
+            "crate_name": "build_script_build",
+            "crate_root": "build.rs"
+          }
+        }
+      ],
+      "version": "0.2.16"
+    },
     "libz-sys 1.1.31": {
       "build_script_attrs": {
         "deps": [
@@ -9419,6 +9539,80 @@
       ],
       "version": "1.0.23"
     },
+    "rustybuzz 0.20.1": {
+      "common_attrs": {
+        "crate_features": [
+          "default",
+          "std"
+        ],
+        "deps": [
+          {
+            "id": "bitflags 2.13.2",
+            "target": "bitflags"
+          },
+          {
+            "id": "bytemuck 1.25.2",
+            "target": "bytemuck"
+          },
+          {
+            "id": "core_maths 0.1.1",
+            "target": "core_maths"
+          },
+          {
+            "id": "log 0.4.35",
+            "target": "log"
+          },
+          {
+            "id": "smallvec 1.16.5",
+            "target": "smallvec"
+          },
+          {
+            "id": "ttf-parser 0.25.1",
+            "target": "ttf_parser"
+          },
+          {
+            "id": "unicode-bidi-mirroring 0.4.0",
+            "target": "unicode_bidi_mirroring"
+          },
+          {
+            "id": "unicode-ccc 0.4.0",
+            "target": "unicode_ccc"
+          },
+          {
+            "id": "unicode-properties 0.1.5",
+            "target": "unicode_properties"
+          },
+          {
+            "id": "unicode-script 0.5.9",
+            "target": "unicode_script"
+          }
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "rustybuzz",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "rustybuzz",
+      "package_url": "https://github.com/harfbuzz/rustybuzz",
+      "repository": {
+        "Http": {
+          "sha256": "fd3c7c96f8a08ee34eff8857b11b49b07d71d1c3f4e88f8a88d4c9e9f90b1702",
+          "url": "https://static.crates.io/crates/rustybuzz/0.20.1/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "rustybuzz",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.20.1"
+    },
     "ryu 1.0.23": {
       "common_attrs": {
         "edition": "2021"
@@ -11921,6 +12115,50 @@
       ],
       "version": "0.2.5"
     },
+    "ttf-parser 0.25.1": {
+      "common_attrs": {
+        "crate_features": [
+          "apple-layout",
+          "core_maths",
+          "glyph-names",
+          "no-std-float",
+          "opentype-layout",
+          "std",
+          "variable-fonts"
+        ],
+        "deps": [
+          {
+            "id": "core_maths 0.1.1",
+            "target": "core_maths"
+          }
+        ],
+        "edition": "2018"
+      },
+      "library_target_name": "ttf_parser",
+      "license": "MIT OR Apache-2.0",
+      "license_file": "LICENSE-APACHE",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "ttf-parser",
+      "package_url": "https://github.com/harfbuzz/ttf-parser",
+      "repository": {
+        "Http": {
+          "sha256": "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31",
+          "url": "https://static.crates.io/crates/ttf-parser/0.25.1/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "ttf_parser",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.25.1"
+    },
     "twox-hash 2.1.5": {
       "common_attrs": {
         "crate_features": [
@@ -12021,6 +12259,64 @@
       ],
       "version": "0.3.18"
     },
+    "unicode-bidi-mirroring 0.4.0": {
+      "common_attrs": {
+        "edition": "2018"
+      },
+      "library_target_name": "unicode_bidi_mirroring",
+      "license": "MIT/Apache-2.0",
+      "license_file": "LICENSE-APACHE",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "unicode-bidi-mirroring",
+      "package_url": "https://github.com/RazrFalcon/unicode-bidi-mirroring",
+      "repository": {
+        "Http": {
+          "sha256": "5dfa6e8c60bb66d49db113e0125ee8711b7647b5579dc7f5f19c42357ed039fe",
+          "url": "https://static.crates.io/crates/unicode-bidi-mirroring/0.4.0/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "unicode_bidi_mirroring",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.4.0"
+    },
+    "unicode-ccc 0.4.0": {
+      "common_attrs": {
+        "edition": "2018"
+      },
+      "library_target_name": "unicode_ccc",
+      "license": "MIT/Apache-2.0",
+      "license_file": "LICENSE-APACHE",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "unicode-ccc",
+      "package_url": "https://github.com/RazrFalcon/unicode-ccc",
+      "repository": {
+        "Http": {
+          "sha256": "ce61d488bcdc9bc8b5d1772c404828b17fc481c0a582b5581e95fb233aef503e",
+          "url": "https://static.crates.io/crates/unicode-ccc/0.4.0/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "unicode_ccc",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.4.0"
+    },
     "unicode-ident 1.0.27": {
       "common_attrs": {
         "edition": "2021"
@@ -12050,6 +12346,39 @@
         }
       ],
       "version": "1.0.27"
+    },
+    "unicode-properties 0.1.5": {
+      "common_attrs": {
+        "crate_features": [
+          "general-category"
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "unicode_properties",
+      "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+      "license_file": "LICENSE-APACHE",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT",
+        "Unicode-3.0"
+      ],
+      "name": "unicode-properties",
+      "package_url": "https://github.com/unicode-rs/unicode-properties",
+      "repository": {
+        "Http": {
+          "sha256": "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833",
+          "url": "https://static.crates.io/crates/unicode-properties/0.1.5/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "unicode_properties",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.1.5"
     },
     "unicode-script 0.5.9": {
       "common_attrs": {
@@ -14421,12 +14750,16 @@
     "object_store 0.14.2",
     "pbf_font_tools 3.1.1",
     "pmtiles 0.28.0",
+    "png 0.18.1",
+    "rustybuzz 0.20.1",
     "send_wrapper 0.6.0",
     "serde 1.0.229",
     "serde_json 1.0.154",
     "sha2 0.10.9",
     "spreet 0.14.0",
+    "tiny-skia 0.12.0",
     "tokio 1.54.1",
+    "usvg 0.49.0",
     "wasm-bindgen 0.2.121",
     "wasm-bindgen-futures 0.4.71"
   ],
@@ -14434,6 +14767,7 @@
   "workspace_members": {
     "basable-maps 0.1.0": "crate",
     "basable-maps-assets 0.1.0": "assets",
+    "basable-maps-render 0.1.0": "render",
     "basable-maps-tool 0.1.0": "tool"
   }
 }

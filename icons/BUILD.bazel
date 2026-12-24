@@ -5,6 +5,16 @@
 # writes two files per sheet.
 SVGS = glob(["svg/*.svg"])
 
+# The SVGs themselves, for the renderer, which draws an icon from its
+# outline and not from the sprite.
+exports_files(SVGS)
+
+filegroup(
+    name = "svgs",
+    srcs = SVGS,
+    visibility = ["//visibility:public"],
+)
+
 genrule(
     name = "sprite",
     srcs = SVGS,

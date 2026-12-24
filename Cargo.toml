@@ -1,11 +1,11 @@
-# The one workspace: the crate, the tool and the asset tools. Bazel is the
+# The one workspace: the crate, the renderer, the tool and the asset tools. Bazel is the
 # build; this is package metadata for crate_universe (MODULE.bazel, the
 # `crates` hub) and for `cargo check` while editing. Every dependency is
 # pinned exactly in its crate's Cargo.toml; the lockfiles are regenerated
 # by the build (.basable/verify.sh) and committed.
 [workspace]
 resolver = "2"
-members = ["crate", "tool", "assets"]
+members = ["crate", "tool", "assets", "render"]
 
 [workspace.package]
 version = "0.1.0"
