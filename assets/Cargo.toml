@@ -1,7 +1,8 @@
 # The asset tools, run at build and never shipped: the glyph ranges from
-# the Noto Sans faces (src/main.rs, over pbf_font_tools), and spreet, whose
-# own command line makes the sprite (MODULE.bazel names its binary). Their
-# graphs (FreeType compiled from C, resvg) stay out of the tool's image.
+# the Noto Sans faces (src/main.rs, over pbf_font_tools), spreet, whose
+# own command line makes the sprite (MODULE.bazel names its binary), and
+# the regions archive from Natural Earth (src/regions). Their graphs
+# (FreeType compiled from C, resvg) stay out of the tool's image.
 [package]
 name = "basable-maps-assets"
 version.workspace = true
@@ -14,8 +15,25 @@ publish = false
 name = "glyphs"
 path = "src/main.rs"
 
+[[bin]]
+name = "regions"
+path = "src/regions/main.rs"
+
 [dependencies]
 # Signed-distance-field glyphs from a font face, FreeType bundled.
 pbf_font_tools = { version = "=3.1.1", default-features = false, features = ["freetype"] }
 # The sprite from SVGs; here so that the hub carries its binary.
 spreet = "=0.14.0"
+# The regions tool writes the pointer document, the keys and the zooms
+# the crate's readers have built in, so it takes them from the crate.
+# Under Bazel the dependency is the //crate target (BUILD.bazel); the path
+# is for cargo.
+basable-maps = { path = "../crate" }
+# The archive's writer, which also gzips each tile. The same version and
+# feature as the tool's, so the workspace's one pmtiles stays as it was.
+pmtiles = { version = "=0.28.0", default-features = false, features = ["write"] }
+# Natural Earth's GeoJSON read straight into structs, and the archive's metadata.
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+# The archive's hash: its name in the bucket and its line in the pointer.
+sha2 = "=0.10.9"

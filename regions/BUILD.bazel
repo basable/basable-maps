@@ -1,0 +1,26 @@
+# The regions archive: made at build from Natural Earth's countries and
+# provinces (MODULE.bazel pins both files by hash; the data is never
+# committed) by the regions tool (assets/src/regions). The one output is a
+# directory holding <version>.pmtiles and current.json, which the tool's
+# image carries as assets/regions/ and the Job uploads under regions/,
+# beside the tiles. The archive's name is the start of its hash, so the
+# directory is the only output Bazel can be told of ahead of the build.
+load("@bazel_lib//lib:run_binary.bzl", "run_binary")
+
+run_binary(
+    name = "archive",
+    srcs = [
+        "@natural_earth_countries//file",
+        "@natural_earth_provinces//file",
+    ],
+    # $@ is the one output, the directory.
+    args = [
+        "$@",
+        "$(location @natural_earth_countries//file)",
+        "$(location @natural_earth_provinces//file)",
+    ],
+    mnemonic = "Regions",
+    out_dirs = ["out"],
+    tool = "//assets:regions",
+    visibility = ["//visibility:public"],
+)

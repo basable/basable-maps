@@ -2,7 +2,7 @@
   "binary_crates": [
     "spreet 0.14.0"
   ],
-  "checksum": "bf0f70dfdc730a787a0296d706deeb624294c7d94014bdd84629d7af85bbcc58",
+  "checksum": "a7b174b18e8c4a80dc9237b5774c724a04ae4694e320808bca10d95006c85574",
   "conditions": {
     "aarch64-apple-darwin": [
       "aarch64-apple-darwin"
@@ -908,6 +908,22 @@
           {
             "id": "pbf_font_tools 3.1.1",
             "target": "pbf_font_tools"
+          },
+          {
+            "id": "pmtiles 0.28.0",
+            "target": "pmtiles"
+          },
+          {
+            "id": "serde 1.0.229",
+            "target": "serde"
+          },
+          {
+            "id": "serde_json 1.0.154",
+            "target": "serde_json"
+          },
+          {
+            "id": "sha2 0.10.9",
+            "target": "sha2"
           },
           {
             "id": "spreet 0.14.0",

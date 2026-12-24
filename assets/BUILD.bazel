@@ -1,7 +1,8 @@
-# The glyph tool, run by fonts/BUILD.bazel at build. spreet's binary comes
-# from the hub itself (MODULE.bazel), run by icons/BUILD.bazel.
+# The asset tools, run at build: the glyph tool (fonts/BUILD.bazel) and the
+# regions tool (regions/BUILD.bazel). spreet's binary comes from the hub
+# itself (MODULE.bazel), run by icons/BUILD.bazel.
 load("@crates//:defs.bzl", "aliases", "all_crate_deps")
-load("@rules_rust//rust:defs.bzl", "rust_binary")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
 
 exports_files(["Cargo.toml"], visibility = ["//visibility:public"])
 
@@ -11,4 +12,24 @@ rust_binary(
     aliases = aliases(),
     visibility = ["//visibility:public"],
     deps = all_crate_deps(normal = True),
+)
+
+rust_binary(
+    name = "regions",
+    srcs = glob(["src/regions/*.rs"]),
+    aliases = aliases(),
+    crate_root = "src/regions/main.rs",
+    visibility = ["//visibility:public"],
+    deps = ["//crate:basable_maps"] + all_crate_deps(normal = True),
+)
+
+# The regions tool's own tests, and two over the archive Bazel built from
+# the real files: the neighbours a person would check by eye, and every
+# shared edge of every top-zoom tile.
+rust_test(
+    name = "regions_test",
+    crate = ":regions",
+    data = ["//regions:archive"],
+    env = {"REGIONS_ARCHIVE": "$(rootpath //regions:archive)"},
+    deps = all_crate_deps(normal_dev = True),
 )
