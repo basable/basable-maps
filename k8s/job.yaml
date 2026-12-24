@@ -7,6 +7,14 @@
 # CronJob's and the first publish is started by hand (README.md). The
 # plain name makes a changed image re-run it: the platform replaces an
 # immutable Job.
+#
+# Wave 0 is the migrations' wave too (dbmate/job.yaml): what the app reads
+# is in place, the schema and the bucket's files, before the app rolls in
+# wave 1. The two Jobs run side by side and fit the quota beside the
+# running app (docs/platform-contract.md); the app's rollout waits for
+# both, so on preview it waits for the cut when the tool's image changed.
+# No NetworkPolicy names this pod: it talks to no other pod, and the
+# bucket and the builds host are the internet on 443, which is open.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -33,7 +41,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: publish
-          image: registry.basable.com/project-placeholder/basable-maps
+          image: registry.basable.com/project-placeholder/basable-maps-tool
           args: ["run", "--deploy", "--assets", "/assets"]
           envFrom:
             # The buckets' key: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,

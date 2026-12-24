@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package render.v1;
+
+// RenderService: the API of nanoservice `render`. Fill the
+// message fields; the build regenerates the Rust types and the Connect stubs.
+service RenderService {
+  rpc RenderStatic(RenderStaticRequest) returns (RenderStaticResponse);
+}
+
+message RenderStaticRequest {
+  // TODO: the request fields.
+}
+
+message RenderStaticResponse {
+  // TODO: the response fields.
+}
+

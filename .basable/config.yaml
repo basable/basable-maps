@@ -1,12 +1,17 @@
 apiVersion: basable.com/v1
 kind: TenantConfig
 
-# A virtual-cluster environment at the platform's smallest size, not a
-# static one: the site alone would be static, but publishing writes to the
-# bucket, and only a cluster holds the bucket's key (the object-storage
-# Secret the Job reads). objectStorage gives each environment its private
-# bucket (the mirrored build) and its public one (tiles/, fonts/, icons/,
-# looks/, and the site the platform serves at /).
+# Sizing per environment. Both environments use exactly the free-tier maximum
+# the platform allows during the organisation's first month; raise them once
+# a payment method is on file. The block you set also selects the tenancy
+# model (virtual-cluster: a namespace quota on a shared cluster): the API,
+# its Postgres and the publishing Job and CronJob run in it, and
+# docs/platform-contract.md has the budget they share.
+# objectStorage gives each environment its private bucket (the mirrored
+# build) and its public one (tiles/, fonts/, icons/, looks/, the prints, and
+# the site the platform serves at / from the `static` artifact the workflow
+# uploads); only a cluster holds the buckets' key (the object-storage
+# Secret).
 spec:
   environments:
     preview:
@@ -23,5 +28,11 @@ spec:
         storage: "10Gi"
         maxPods: 30
       objectStorage: {}
+      # Live's alerts (a container crash-looping or out of memory, a route
+      # answering mostly 5xx, a volume over 90% full, and the project's own
+      # rules) are mailed to the organisation's contact address; without
+      # this nobody is told. Rules and a webhook go here too
+      # (/help/observability).
       alerts:
-        email: {enabled: true}
+        email:
+          enabled: true

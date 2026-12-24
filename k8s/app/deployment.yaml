@@ -1,0 +1,108 @@
+# Wave 1: the nanoservice binary. One replica, not the scaffold's two: the
+# frameworks are multi-replica safe by construction, but drawing a print
+# holds its pixels in memory, and the environment's 4Gi has room for one
+# pod of this size beside Postgres and a publishing Job, not two (the
+# budget is in docs/platform-contract.md). A rolling update still starts
+# the new pod before it stops the old one. The image path is LITERAL with
+# the platform's tag placeholder; the workflow pins the digest by name.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  annotations:
+    basable.com/apply-wave: "1"
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: registry.basable.com/project-placeholder/basable-maps
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            # Where the other replicas reach this one's pubsub bus
+            # (basable-pubsub): the bus publishes the pod IP, with a port
+            # the kernel picks, in its directory.
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: app-postgres-app
+                  key: uri
+            - name: PUBLIC_BASE_URL
+              value: https://TENANT_DOMAIN_PLACEHOLDER
+            - name: KRATOS_PUBLIC_URL
+              value: http://kratos-public:4433
+            # The config seed the image carries (config/BUILD.bazel), applied
+            # at boot; CONFIG_ENV (default prod) picks the files.
+            - name: CONFIG_SEED_DIR
+              value: /config/base
+            - name: RUST_LOG
+              value: info
+            # A user-supplied secret (a provider's API key, a webhook's
+            # verification secret) is added here by whoever fills the code
+            # that reads it: its own non-optional secretKeyRef on the
+            # app-secrets Secret the editor fills per environment, so the
+            # deploy waits at its secrets step until the key exists. Name the
+            # key in the chat so the user can add it (docs/operations.md).
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          # Sized to the free tier's namespace quota, which counts limits:
+          # the environment's CPU times 1.5 as burst (3000m at 2000m) and
+          # its memory as it is (4Gi), beside the vCluster control plane.
+          # Rendering is CPU and memory heavy, so the app takes what the
+          # rest leaves: with the CNPG operator (100m, 200Mi) and Postgres
+          # (500m, 512Mi) this pod fits beside a rolling update's surge pod
+          # (wave 1), beside both wave-0 Jobs (the publish at 1000m and
+          # 1Gi, the migrations at 250m and 64Mi), and beside the monthly
+          # publish. It does not fit beside a deploy and the monthly
+          # publish at once, and a second replica does not fit at all:
+          # docs/platform-contract.md has the table. Requests are what is
+          # guaranteed; raise the numbers with the environment's size in
+          # .basable/config.yaml.
+          resources:
+            requests:
+              cpu: 300m
+              memory: 1536Mi
+            limits:
+              cpu: 1000m
+              memory: 1536Mi

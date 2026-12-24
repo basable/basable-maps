@@ -2,6 +2,7 @@
 bazel-*
 # cargo's output when the crates are checked with it instead of Bazel.
 target/
+node_modules/
 # The workflow's render output and the site assembled by Bazel.
 rendered-manifests.yaml
 .DS_Store

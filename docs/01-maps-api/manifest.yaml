@@ -1,0 +1,55 @@
+apiVersion: basable.com/v1
+kind: ProjectPlan
+project:
+  language: rust
+  frontend: static
+  auth: none
+  database: { instances: 1 }
+nanoservices:
+  - name: print
+    description: Drives a print from its request to a PNG in the public bucket, and takes it down when it expires.
+    owns:
+      processingObjects:
+        - name: print
+          prefix: prt
+          spec:
+            - { name: request, type: json, immutable: true }
+            - { name: request_hash, type: string, immutable: true }
+          status:
+            - { name: phase, type: string }
+            - { name: object_key, type: string, nullable: true }
+            - { name: bytes, type: int64, nullable: true }
+            - { name: width_px, type: int32, nullable: true }
+            - { name: height_px, type: int32, nullable: true }
+            - { name: failure, type: string, nullable: true }
+    externalSystems:
+      - name: bucket
+        calls:
+          - { name: put_print, strategy: idempotent }
+          - { name: delete_print, strategy: idempotent }
+    schedules:
+      - { name: sweep_expired, every: 1h }
+    handles:
+      - { message: CreatePrintRequest, response: Print }
+      - { message: GetPrintRequest, response: Print }
+    sends:
+      - { message: RenderPrintRequest, response: RenderedPrint }
+    api:
+      service: PrintService
+      methods:
+        - { name: CreatePrint, request: CreatePrintRequest, response: CreatePrintResponse }
+        - { name: GetPrint, request: GetPrintRequest, response: GetPrintResponse }
+
+  - name: render
+    description: Draws a look and a view into pixels from the tiles in the bucket. Owns nothing.
+    externalSystems:
+      - name: tiles
+        calls:
+          - { name: read_range, strategy: idempotent }
+    handles:
+      - { message: RenderPrintRequest, response: RenderedPrint }
+      - { message: RenderStaticRequest, response: StaticImage }
+    api:
+      service: RenderService
+      methods:
+        - { name: RenderStatic, request: RenderStaticRequest, response: RenderStaticResponse }
