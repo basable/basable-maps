@@ -8,7 +8,7 @@ mod reconciler;
 mod type_decl;
 
 pub use adapter::Adapter;
-pub use reconciler::{Reconciler, object_key, policy, worker};
+pub use reconciler::{Reconciler, object_key, policy, worker, worker_with};
 pub use type_decl::{PUBLIC_ID_PREFIX, Spec, Status, TYPE_KEY, decl, phase};
 
 /// The typed store of this type over the nanoservice's pool.

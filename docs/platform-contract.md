@@ -19,6 +19,19 @@ platform's own statement of them is `get_system_prompt` for the project.
   was: a Job on every deploy (`k8s/job.yaml`) and a monthly CronJob
   (`k8s/cronjob.yaml`). The tiles are still served by the bucket and by no
   process; the API draws images from them. No login.
+- **The route sends `/api/...` to the app with the prefix on it**, and a
+  Connect router knows a procedure by its bare path. The app therefore
+  answers its Connect services under `/api/` and at the root
+  (`api/src/lib.rs`, `connect_routes`), and the picture by its address at
+  `/api/static.png`. Run as the scaffold renders it, every Connect call
+  through the route would be "method not found": seen on a laptop on
+  2026-12-25, not yet on a deployment, and worth the platform's own look.
+- **The app reads the buckets' key whole** (`envFrom: object-storage`):
+  `render` reads the tiles from the public bucket, `print` writes each
+  print's PNG under `prints/` there and reports it at
+  `$S3_PUBLIC_URL/prints/<id>.png`. The image carries the renderer's font
+  faces and icons at `/render-assets`. The root filesystem is read-only,
+  with a small `emptyDir` at `/tmp`.
 - **A virtual-cluster environment** at the platform's smallest size (2
   vCPU, 4 Gi, 10 Gi, 30 pods) with `objectStorage: {}` in both
   environments: the platform creates that environment's two S3-compatible

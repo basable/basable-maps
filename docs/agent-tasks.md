@@ -1,13 +1,22 @@
 # Agent tasks
 
-The ordered list of what is left after the scaffold. Each nanoservice's
-items are in `docs/nanoservices/<name>.md`; this file is the whole-project
-order. Tick items off as they land.
+The scaffold's list is done (2026-12-25): the messages, the proto fields
+and their mapping, both nanoservices' handlers, adapters, reconciler and
+sweep, with their tests. `regex_search unimplemented_step` finds only the
+rule in `AGENTS.md`.
 
-1. Read `AGENTS.md`, `docs/DIRECTIVE.md`, `docs/architecture.md`.
-2. Work through `docs/nanoservices/print.md` for `print`.
-3. Work through `docs/nanoservices/render.md` for `render`.
-4. Declare every message struct in `crates/messages/src/lib.rs` (the build names the missing ones).
-5. Fill the proto messages under `proto/` and the field mapping in `api/src/services/`.
-6. Un-ignore the `#[ignore = "implement first"]` tests as each piece lands; keep `tests/effects_audit.rs` green.
-7. `regex_search unimplemented_step` — only the definitions left (one per crate) means the skeleton is filled.
+What is left is not code that is missing but things only a deployment
+shows, and choices that are the owner's. In order:
+
+1. Deploy to preview and look: the app's image on Linux, `/api/` through
+   the platform's route (the app answers its Connect services under
+   `/api/` and at the root, since the route sends the prefix along), the
+   bucket through the `object-storage` Secret, a print's address under
+   `S3_PUBLIC_URL`.
+2. Who may ask for a print. Today anyone may, bounded by what a picture
+   may cost. A key for prints is one optional Secret away
+   (`docs/01-maps-api/README.md`, open calls).
+3. The finer region levels (municipalities), which need another source
+   than Natural Earth (`README.md`, the known limit).
+4. A vector output (PDF or SVG) beside the PNG, for a printer that wants
+   one.

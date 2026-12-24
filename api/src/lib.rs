@@ -47,6 +47,24 @@ impl Api {
         connect
     }
 
+    /// The Connect services as axum routes, answering under `/api/` and at
+    /// the root, for pages on any origin.
+    ///
+    /// The HTTPRoute sends `/api/...` to the app with the prefix still on
+    /// it, and a Connect router knows a procedure by its bare path
+    /// (`/print.v1.PrintService/CreatePrint`), so asked as the route
+    /// delivers it every call would be "method not found" (seen on a
+    /// laptop, 2026-12-25). Nesting under `/api` takes the prefix off; the
+    /// root stays for a caller inside the cluster and for a gateway that
+    /// strips the prefix itself.
+    pub fn connect_routes<R>(&'static self, router: &'static R) -> axum::Router
+    where
+        R: interfaces::ApiRoutes + Send + Sync + 'static,
+    {
+        let services = self.connect_router(router).into_axum();
+        cors::open(axum::Router::new().nest("/api", services.clone()).merge(services))
+    }
+
     /// The raw (non-Connect) routes: the picture by its address, and
     /// inbound webhooks.
     pub fn raw_routes<R>(&'static self, router: &'static R) -> axum::Router

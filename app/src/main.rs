@@ -94,7 +94,7 @@ async fn run() -> Result<(), BootError> {
     // so is its API; what bounds a caller is what a picture may cost
     // (`render`'s limits). Pages on other origins may call it (api::cors).
     app.serve()
-        .raw(api::cors::open(api.connect_router(router).into_axum()))
+        .raw(api.connect_routes(router))
         .raw(api.raw_routes(router))
         .components(router)
         .run()

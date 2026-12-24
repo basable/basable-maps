@@ -9,15 +9,17 @@ serves the bytes a client asks for. No account, no key, no cookie, no log.
 Beside the files there is an API for what a device cannot or should not
 draw itself: a static map image, and a high-resolution print at any scale.
 It is a basable nanoservice application that reads the same tiles from the
-bucket; its skeleton is merged and its bodies are still to be filled
-("The API" below).
+bucket and draws them on the CPU with a renderer of its own ("The API"
+below). So one look serves three uses: a live map that moves, a picture
+with markers or coloured regions, and paper.
 
 What is here:
 
 | Directory | What |
 |---|---|
 | `crate/` | `basable-maps`: the cell arithmetic, the manifest documents, a tile lookup over `pmtiles`' byte-range backends, a reader for the regions archive, and a look turned into a MapLibre style. Builds for the host, for a phone, and for the browser (`wasm`). |
-| `tool/` | `basable-maps-tool`: `measure`, `mirror`, `cut`, `manifest`, `publish`, `prune`, `assets`, `run`. The publishing Job's image. |
+| `render/` | `basable-maps-render`: a look's style and the tiles of a view drawn into a PNG on the CPU, band by band, at any size. No network and no GPU (`render/README.md`). |
+| `tool/` | `basable-maps-tool`: `measure`, `mirror`, `cut`, `manifest`, `publish`, `prune`, `assets`, `run`, and `draw` (one picture from the command line). The publishing Job's image. |
 | `fonts/`, `icons/`, `looks/` | Noto Sans as glyph ranges and twelve SVGs as a sprite, both made at build; the five ready looks. |
 | `regions/`, `assets/` | The regions archive, made at build from Natural Earth's countries and provinces by the tiler in `assets/src/regions`; the other asset tools. |
 | `site/` | The page: a map of what is published, with the look editor beside it. The `static` artifact the platform serves at `/`. |
@@ -224,12 +226,80 @@ hostname, no login. Two nanoservices:
   public bucket and takes it down when it expires
   (`PrintService.CreatePrint`, `GetPrint`).
 
-Nothing of it answers yet: the tree is the scaffolder's skeleton, which
-builds, tests and deploys as rendered, with every body still
-`unimplemented_step`. `docs/agent-tasks.md` is what is left, in order;
 `docs/architecture.md` is the map and `docs/DIRECTIVE.md` the rules every
-nanoservice follows. The crate stays what every client builds: it has no
-`basable-*` dependency, and the API is to use it like any other consumer.
+nanoservice follows; `docs/agent-tasks.md` is what is left. The crate stays
+what every client builds: it has no `basable-*` dependency, and the API
+uses it like any other consumer.
+
+### A picture by its address
+
+For a page's `<img>`, a message, a link preview. The view is a live map's:
+its centre, MapLibre's zoom, its size in CSS pixels.
+
+```text
+https://<host>/api/static.png?center=4.8952,52.3702&zoom=13&size=700x450
+    &ratio=2                      device pixels per CSS pixel, 1 if absent
+    &preset=dark                  a ready look, or
+    &look={"preset":"paper"}      a look document, URL-encoded (regions included)
+    &markers=4.8952,52.3702,d43d3d,,Dam;4.884,52.36,2f6f8f,cafe,Koffie
+                                  lon,lat[,colour[,icon[,label]]], several by ";"
+    &attribution=0                no credit in the corner: then show it beside the picture
+```
+
+It answers `image/png`, cacheable for a day, at most 8,388,608 pixels
+(`STATIC_MAX_PIXELS`). A request it cannot draw answers 400 with the
+reason as text. `RenderService.RenderStatic` is the same over Connect, the
+PNG in the response.
+
+### A print
+
+A picture too large for a response: asked for, drawn in the background,
+fetched from the bucket. The paper decides the pixels (millimetres at dots
+per inch); `scale` decides how large the style's widths and text are on
+it. With `scale` 1 a CSS pixel is 1/96 inch, so the paper shows more of
+the world than a screen at the same zoom; to enlarge exactly what a map
+`w` CSS pixels wide shows, send `scale = widthMm / 25.4 * 96 / w`.
+
+```js
+const call = (method, body) =>
+  fetch(`https://<host>/api/print.v1.PrintService/${method}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }).then((r) => r.json());
+
+let { print } = await call("CreatePrint", {
+  lookJson: JSON.stringify(look), lon: 4.8952, lat: 52.3702, zoom: 13.5,
+  widthMm: 420, heightMm: 594, dpi: 300,            // A2: 4961 by 7016 pixels
+  markers: [{ lon: 4.8952, lat: 52.3702, label: "Dam" }],
+});
+while (print.phase === "rendering") {
+  await new Promise((r) => setTimeout(r, 1500));
+  ({ print } = await call("GetPrint", { id: print.id }));
+}
+// print.phase is "done" (print.url, bytes, widthPx, heightPx) or "failed" (print.failure)
+```
+
+The same request is the same print (`prt_...`), so asking twice costs one
+drawing. A print may have 160,000,000 pixels (`PRINT_MAX_PIXELS`: A0 at
+300 dots per inch is 139 million) and its file is kept seven days
+(`PRINT_RETENTION_HOURS`). The PNG carries its dots per inch, so it opens
+at its printed size. Any origin may call both; there is no login.
+
+Seen working on a laptop on 2026-12-25 against a local Postgres and an
+S3-compatible bucket holding real tiles of build 20261223: an image by its
+address in 0.2 s, and an A2 at 300 dots per inch (16 MiB) drawn, stored
+and reported within a few seconds, from the site's own button too. Not
+yet seen: a deployment.
+
+### The same from the command line
+
+```text
+basable-maps-tool draw --source https://build.protomaps.com/20261223.pmtiles \
+    --center 4.8952,52.3702 --zoom 14 --size 1587x2245 --ratio 3.125 --dpi 300 \
+    --preset dark --fonts DIR --icons icons/svg --out a2.png [--regions FILE]
+```
+
+`--fonts` holds `Noto Sans Regular.ttf`, `Noto Sans Medium.ttf` and
+`Noto Sans Italic.ttf`.
 
 ## Licence and attribution
 

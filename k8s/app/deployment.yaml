@@ -39,6 +39,14 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # The environment's buckets: the platform writes the
+          # object-storage Secret, and the two nanoservices read it whole.
+          # `render` reads the tiles from the public bucket (S3_PUBLIC_BUCKET
+          # with the AWS_* variables); `print` writes each print's file
+          # there and reports its address under S3_PUBLIC_URL.
+          envFrom:
+            - secretRef:
+                name: object-storage
           env:
             - name: PORT
               value: "8080"
@@ -56,12 +64,31 @@ spec:
                   key: uri
             - name: PUBLIC_BASE_URL
               value: https://TENANT_DOMAIN_PLACEHOLDER
-            - name: KRATOS_PUBLIC_URL
-              value: http://kratos-public:4433
             # The config seed the image carries (config/BUILD.bazel), applied
             # at boot; CONFIG_ENV (default prod) picks the files.
             - name: CONFIG_SEED_DIR
               value: /config/base
+            # The font faces and the icons the renderer draws with, which
+            # the image carries (nanoservices/render/assets).
+            - name: RENDER_ASSETS_DIR
+              value: /render-assets
+            # What a picture may cost, the same on every replica. A static
+            # image is answered in the response, so it is kept small; a
+            # print's pixels are held in memory once as the PNG, which is
+            # what the pod's memory below is for: 160 million is A0 at 300
+            # dots per inch with room to spare. PRINT_MAX_PIXELS is read by
+            # `print` too, which refuses a larger request when it is made.
+            - name: STATIC_MAX_PIXELS
+              value: "8388608"
+            - name: PRINT_MAX_PIXELS
+              value: "160000000"
+            # One picture at a time uses the pod's one core; a second waits
+            # its turn rather than halving the first.
+            - name: RENDER_CONCURRENCY
+              value: "2"
+            # How long a print's file stays in the bucket.
+            - name: PRINT_RETENTION_HOURS
+              value: "168"
             - name: RUST_LOG
               value: info
             # A user-supplied secret (a provider's API key, a webhook's
@@ -82,10 +109,17 @@ spec:
               port: http
             initialDelaySeconds: 10
             periodSeconds: 10
+          # Nothing of its own is written to disk: a picture is drawn in
+          # memory and a print goes from memory to the bucket. /tmp is
+          # there for whatever a library expects of one.
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
           # Sized to the free tier's namespace quota, which counts limits:
           # the environment's CPU times 1.5 as burst (3000m at 2000m) and
           # its memory as it is (4Gi), beside the vCluster control plane.
@@ -106,3 +140,7 @@ spec:
             limits:
               cpu: 1000m
               memory: 1536Mi
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 64Mi

@@ -116,8 +116,16 @@ pub fn worker<R>(router: &'static R, this: &'static Print) -> Worker<Spec, Statu
 where
     R: interfaces::PrintRoutes + Send + Sync + 'static,
 {
-    Worker::new(this.print_store.clone(), policy(), Reconciler { sender: interfaces::PrintSender::new(router), this }, NoAfterComplete)
-        .expect("print.print: a valid worker policy")
+    worker_with(router, this, policy())
+}
+
+/// The worker under a policy of the caller's: a test runs it with a short
+/// poll and backoff.
+pub fn worker_with<R>(router: &'static R, this: &'static Print, policy: WorkerConfig) -> Worker<Spec, Status, Postgres<Adapter>, Reconciler<R>, NoAfterComplete>
+where
+    R: interfaces::PrintRoutes + Send + Sync + 'static,
+{
+    Worker::new(this.print_store.clone(), policy, Reconciler { sender: interfaces::PrintSender::new(router), this }, NoAfterComplete).expect("print.print: a valid worker policy")
 }
 
 /// The policy. A poster is drawn in seconds and uploaded in a minute; ten

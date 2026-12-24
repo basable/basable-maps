@@ -383,6 +383,97 @@ async function main() {
     const [x, y] = cellContaining(c.lng, c.lat);
     say(`Build ${current.build}. Zoom ${map.getZoom().toFixed(1)}, cell ${x},${y} under the centre.${note()}`, Boolean(note()));
   });
+
+  pictures(map, () => tidy(look, presets));
+}
+
+// Where the API answers: the config's, the URL's, or this page's own origin.
+function apiAddress() {
+  const fromUrl = new URLSearchParams(location.search).get("api");
+  const configured = (window.BASABLE_MAPS && window.BASABLE_MAPS.api) || "";
+  return (fromUrl || configured || location.origin).replace(/\/$/, "");
+}
+
+// The view as a picture drawn by the API: an image by its address, and a
+// print asked for, waited for and linked once its file is in the bucket.
+function pictures(map, currentLook) {
+  const api = apiAddress();
+  const printStatus = document.getElementById("print-status");
+  const tell = (text, error = false) => {
+    printStatus.textContent = text;
+    printStatus.classList.toggle("error", error);
+  };
+  const size = () => {
+    const box = map.getContainer().getBoundingClientRect();
+    return { width: Math.round(box.width), height: Math.round(box.height) };
+  };
+
+  document.getElementById("open-image").addEventListener("click", () => {
+    const c = map.getCenter();
+    const { width, height } = size();
+    const query = new URLSearchParams({
+      center: `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`,
+      zoom: map.getZoom().toFixed(3),
+      size: `${width}x${height}`,
+      ratio: String(Math.min(2, window.devicePixelRatio || 1)),
+      look: JSON.stringify(currentLook()),
+    });
+    window.open(`${api}/api/static.png?${query}`, "_blank", "noopener");
+  });
+
+  const call = async (method, body) => {
+    const response = await fetch(`${api}/api/print.v1.PrintService/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(answer.message || `${response.status}`);
+    return answer.print || {};
+  };
+
+  const button = document.getElementById("make-print");
+  button.addEventListener("click", async () => {
+    let [widthMm, heightMm] = document.getElementById("paper").value.split("x").map(Number);
+    if (document.getElementById("landscape").checked) [widthMm, heightMm] = [heightMm, widthMm];
+    const c = map.getCenter();
+    // The paper shows what the map shows across its width: the scale is
+    // how much larger the paper is than the view, in CSS pixels.
+    const scale = ((widthMm / 25.4) * 96) / size().width;
+    button.disabled = true;
+    tell("Asking for the print...");
+    try {
+      let print = await call("CreatePrint", {
+        lookJson: JSON.stringify(currentLook()),
+        lon: c.lng,
+        lat: c.lat,
+        zoom: map.getZoom(),
+        widthMm,
+        heightMm,
+        dpi: Number(document.getElementById("dpi").value),
+        scale,
+      });
+      while (print.phase === "rendering") {
+        tell("Drawing the print...");
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        print = await call("GetPrint", { id: print.id });
+      }
+      if (print.phase !== "done") throw new Error(print.failure || "the print failed");
+      const megabytes = (Number(print.bytes) / (1 << 20)).toFixed(1);
+      printStatus.classList.remove("error");
+      printStatus.innerHTML = "";
+      const link = document.createElement("a");
+      link.href = print.url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = `The print: ${print.widthPx} by ${print.heightPx} pixels, ${megabytes} MiB`;
+      printStatus.append(link, document.createTextNode(`. It is kept until ${new Date(Number(print.expiresAtMs)).toLocaleDateString()}.`));
+    } catch (e) {
+      tell(`No print: ${e.message || e}`, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 main().catch((e) => say(e.message || String(e), true));

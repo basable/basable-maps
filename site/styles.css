@@ -177,6 +177,20 @@ select {
 .look-json button:hover { filter: brightness(1.08); }
 .look-json button + button { background: var(--muted); color: var(--foreground); }
 
+.picture { margin-top: 0.75rem; }
+.picture button {
+  width: auto;
+  padding: 0.35rem 0.7rem;
+  margin: 0.25rem 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 0;
+  border-radius: calc(var(--radius) - 4px);
+  cursor: pointer;
+}
+.picture button:hover { filter: brightness(1.08); }
+.picture button:disabled { opacity: 0.6; cursor: progress; }
+
 .status { margin: 0.75rem 0 0; font-size: 0.8rem; color: var(--muted-foreground); min-height: 1.2em; }
 .status.error { color: oklch(0.55 0.18 25); }
 

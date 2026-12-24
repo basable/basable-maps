@@ -21,14 +21,16 @@ Design: `docs/01-maps-api/` (the manifest, and where the full plan is). Code:
 
 §2 always; §3, §4, §5 for each processing-object type; §6 for each adapter; §7 for each message sent; §10 for the docs.
 
-## TODO, in order
+## Done
 
-- [ ] `handle_create_print_request` in `src/handlers.rs`.
-- [ ] `handle_get_print_request` in `src/handlers.rs`.
-- [ ] `print`: the reconcile pass in `types/print/reconciler.rs`; the worker policy.
-- [ ] `send` for `put_print` in `effects.rs`, the real client in `provider.rs`; the audit stays green.
-- [ ] `send` for `delete_print` in `effects.rs`, the real client in `provider.rs`; the audit stays green.
-- [ ] `tick_sweep_expired` in `worker.rs`.
-- [ ] `PrintService` field mapping in `api/src/services/print.rs` and the messages in `proto/print/v1/print.proto`.
-- [ ] The message structs in `crates/messages/src/lib.rs`.
-- [ ] `flows.md` and this file kept true.
+Everything the scaffold left is filled (2026-12-25): both handlers, the
+reconcile pass and its teardown, the two adapters over the public bucket
+(`object_store`), the hourly sweep, the Connect mapping and the messages.
+`flows.md` in the crate has the lifecycle and the edge cases;
+`tests/integration.rs` runs it over a database per test (set
+`TEST_DATABASE_URL`), and `tests/effects_audit.rs` audits both adapters.
+
+Settings, from the environment: `PRINT_RETENTION_HOURS` (168),
+`PRINT_MAX_PIXELS` (160,000,000, the same number `render` holds itself
+to), `S3_PUBLIC_URL` and the bucket's variables from the `object-storage`
+Secret.

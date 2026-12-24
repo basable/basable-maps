@@ -77,6 +77,34 @@
         <button type="button" id="reset-look">Reset to preset</button>
       </details>
 
+      <fieldset class="picture">
+        <legend>This view as a picture</legend>
+        <p class="hint">Drawn on the server from the same tiles and the same look, for a page without a map or for paper.</p>
+        <button type="button" id="open-image">Open as an image</button>
+        <label class="field">
+          <span>Paper</span>
+          <select id="paper">
+            <option value="210x297">A4</option>
+            <option value="297x420" selected>A3</option>
+            <option value="420x594">A2</option>
+            <option value="594x841">A1</option>
+            <option value="841x1189">A0</option>
+            <option value="300x400">30 by 40 cm</option>
+            <option value="500x700">50 by 70 cm</option>
+          </select>
+        </label>
+        <label class="switch"><input type="checkbox" id="landscape"> Landscape</label>
+        <label class="field">
+          <span>Dots per inch</span>
+          <select id="dpi">
+            <option value="150">150</option>
+            <option value="300" selected>300</option>
+          </select>
+        </label>
+        <button type="button" id="make-print">Make a print</button>
+        <p class="status" id="print-status" aria-live="polite"></p>
+      </fieldset>
+
       <p class="status" id="status" aria-live="polite"></p>
     </aside>
   </main>

@@ -16,7 +16,9 @@ copy_to_directory(
         "@noto_sans//:NotoSans/full/ttf/NotoSans-Medium.ttf",
         "@noto_sans//:NotoSans/full/ttf/NotoSans-Regular.ttf",
     ],
-    out = "dir",
+    # The directory's own name is its name in the image: a packaged
+    # directory keeps it, so this one is /render-assets there.
+    out = "render-assets",
     include_external_repositories = ["*"],
     replace_prefixes = {
         "icons/svg/": "svg/",
@@ -29,7 +31,6 @@ copy_to_directory(
 pkg_files(
     name = "files",
     srcs = [":assets"],
-    prefix = "render-assets",
 )
 
 pkg_tar(
