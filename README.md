@@ -10,9 +10,10 @@ What is here:
 
 | Directory | What |
 |---|---|
-| `crate/` | `basable-maps`: the cell arithmetic, the manifest documents, a tile lookup over `pmtiles`' byte-range backends, and a look turned into a MapLibre style. Builds for the host, for a phone, and for the browser (`wasm`). |
+| `crate/` | `basable-maps`: the cell arithmetic, the manifest documents, a tile lookup over `pmtiles`' byte-range backends, a reader for the regions archive, and a look turned into a MapLibre style. Builds for the host, for a phone, and for the browser (`wasm`). |
 | `tool/` | `basable-maps-tool`: `measure`, `mirror`, `cut`, `manifest`, `publish`, `prune`, `assets`, `run`. The publishing Job's image. |
 | `fonts/`, `icons/`, `looks/` | Noto Sans as glyph ranges and twelve SVGs as a sprite, both made at build; the five ready looks. |
+| `regions/`, `assets/` | The regions archive, made at build from Natural Earth's countries and provinces by the tiler in `assets/src/regions`; the other asset tools. |
 | `site/` | The page: a map of what is published, with the look editor beside it. The `static` artifact the platform serves at `/`. |
 | `k8s/`, `.basable/`, `.github/workflows/` | The publishing Job and CronJob, the environment's sizing, the one workflow. |
 | `docs/` | How publishing works and how the platform contract is met. |
@@ -37,6 +38,8 @@ environment:
 <maps>/fonts/<stack>/<range>.pbf              Noto Sans Regular, Medium, Italic
 <maps>/icons/sprite.json, .png, @2x           the icons, a signed-distance-field sprite
 <maps>/looks/<preset>.json                    light, dark, paper, forest, blueprint
+<maps>/regions/current.json                   { "version": "<version>", "archive": { bytes, sha256 }, "zooms", "levels", "colors", "source", "previous" }
+<maps>/regions/<version>.pmtiles              countries and provinces as polygons, zooms 0 to 7 (10.6 MiB)
 <maps>/                                       this site
 ```
 
@@ -47,6 +50,21 @@ says what it weighs and hashes before anyone fetches it. `current.json` is
 moved last and names the previous build, which stays one more cycle for a
 client that read the old pointer. The keys and the documents are a contract
 from the first release: additions only.
+
+The regions are one more archive, for a look that fills countries or
+provinces with colour (below). `<version>` is the first 16 hex characters of
+the archive's SHA-256, so a changed archive is a new object and never
+replaces bytes a browser is reading by range; `regions/current.json` is
+written after it and names the version before, which stays one more cycle.
+A tile holds one layer, `regions`, of polygons with these properties:
+
+| Property | What |
+|---|---|
+| `level` | `"country"` or `"region"` (a province, a state). Countries from zoom 0, regions from zoom 3. |
+| `id` | A country's ISO 3166-1 code (`NL`), or Natural Earth's three letters where there is none (`SOL`, Somaliland). A region's ISO 3166-2 code (`NL-NH`), or Natural Earth's own (`KOS-5889`) where there is none. Features that share an id are one region. |
+| `name` | Natural Earth's name for it. |
+| `color` | An integer from 0, below the pointer's `colors` (6): no two neighbours of a level have the same one. |
+| `country` | On a region: its country's `id`. |
 
 Reading is open: the platform's public buckets answer a page on any origin
 for reads, with `Range`, `Content-Range`, `Accept-Ranges`, `Content-Length`
@@ -83,6 +101,19 @@ new Map({ container: "map", style: JSON.parse(styleFor(JSON.stringify(look), MAP
 The style names one source (`basable://tiles/{z}/{x}/{y}`), the fonts and the
 icons at `<maps>`, and no other host. `presets()` lists the ready looks.
 
+A look that fills regions names a second source,
+`basable://regions/{z}/{x}/{y}`, which the same handler answers from the
+regions archive:
+
+```js
+import { Regions, regionsKey } from "./wasm/basable_maps.js";
+
+const pointer = await (await fetch(`${MAPS}/${regionsKey()}`)).json();    // regions/current.json
+const regions = await Regions.open(pointer.version, read);
+// in the handler: url.match(/^basable:\/\/(tiles|regions)\/(\d+)\/(\d+)\/(\d+)$/), then
+const data = await (source === "regions" ? regions : maps).tile(+z, +x, +y);
+```
+
 ### From an app
 
 The `basable-maps` crate, behind the app's own core:
@@ -110,6 +141,12 @@ let bytes = tiles.tile_decompressed(14, 8400, 5400)?;   // None where no archive
 
 // The same style document on every platform.
 let style = style_for(&Look::preset("dark"), "https://<maps>")?;
+
+// The regions, for a look that fills them: one archive, opened the same way.
+let pointer = basable_maps::RegionsCurrent::from_json(&pointer_json)?;   // regions/current.json
+let regions_key = keys::regions_archive(&pointer.version);                // regions/<version>.pmtiles
+let regions = basable_maps::RegionTiles::open(std::fs::File::open(dir.join("regions.pmtiles"))?)?;
+let bytes = regions.tile_decompressed(5, 16, 10)?;      // None where there is no land, and above zoom 7
 ```
 
 A device checks a fetched cell against the shard's `sha256` before it draws
@@ -129,6 +166,39 @@ width, a switch per border level (the basemap's `boundaries` layer says each
 line's level: `country`, `region`, `county`, `locality`), labels on or off.
 `looks/` holds the presets; the crate embeds them, so a phone has them too.
 
+A look may also fill regions, which no preset does:
+
+```json
+{ "preset": "light",
+  "regions": { "level": "country",
+               "colors": ["#e8c1a0", "#f4d6a0", "#b8d8be", "#a9cbe3", "#d7b5d8", "#f2b5a7"],
+               "opacity": 1.0,
+               "picked": { "NL": "#ff6600" } } }
+```
+
+`level` is `country` or `region`. `colors` is the palette, at least one
+colour: a region is filled with the colour at its `color` number, modulo the
+palette's length, so a palette of six (the pointer's `colors`) never paints
+two neighbours alike, and which colours those are is the client's to choose
+or to draw at random. `opacity` is 0 to 1 and 1 when left out. `picked`
+gives the regions named by `id` a colour of their own, over the palette: the
+countries someone visited. Left out, a look has no regions layer and its
+style no regions source.
+
+The style then holds one more fill layer, `regions`, straight after `earth`,
+filtered on `level`, whose colour is built from `match`, `%`, `get` and
+literals only:
+
+```json
+["match", ["get", "id"], "NL", "#ff6600",
+  ["match", ["%", ["get", "color"], 6], 0, "#e8c1a0", 1, "#f4d6a0", 2, "#b8d8be", 3, "#a9cbe3", 4, "#d7b5d8", "#f2b5a7"]]
+```
+
+Known limit: the polygons are Natural Earth's at 1:10 million, zooms 0 to 7,
+overzoomed above. Its coasts and borders are generalised, so from about the
+zoom of a city a filled region does not follow the basemap's coast exactly.
+A later version will take the finer levels from OpenStreetMap-derived data.
+
 ## Licence and attribution
 
 The code is MIT or Apache-2.0, at your option (`LICENSE`). The tiles are a
@@ -138,6 +208,9 @@ attribution. The Protomaps basemap's design is CC0 and its generator
 BSD-3-Clause; its builds are copied, not hotlinked, as its download page asks.
 Noto Sans is under the SIL Open Font License 1.1 (`fonts/OFL.txt` goes up with
 the glyphs). MapLibre GL JS is BSD-3-Clause (`site/vendor/LICENSE-maplibre.txt`).
+The regions are made from Natural Earth 5.1.2 (1:10m cultural), which is in
+the public domain and asks for no attribution; the pointer names it as its
+`source`.
 
 ## Running the tool
 
@@ -186,7 +259,7 @@ What waits on a person, in order:
 3. **Preview.** Push `dev`: the workflow builds, tests and pushes the image,
    and the deploy's Job cuts the Netherlands from the builds host into
    preview's public bucket (a few hundred MiB, minutes) and uploads the
-   fonts, icons and looks. The site at the preview hostname should then draw
+   fonts, icons, looks and regions. The site at the preview hostname should then draw
    the Netherlands from `world` and Amsterdam from its cell. This is spike S4
    (range reads through the platform's hostname from a browser) and S5 (the
    Job within a tenant's limits); `docs/publishing.md` says what to check.

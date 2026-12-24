@@ -27,12 +27,15 @@ platform's own statement of them is `get_system_prompt` for the project.
   hostnames from the public bucket under `site/<commit>/`, the only prefix
   the platform prunes. Limits: 16 MiB zipped, 64 MiB and 5,000 files
   unpacked; the site is about 3 MiB (MapLibre, the wasm, the page). The
-  fonts, icons and looks are not in it: the Job uploads them beside the
-  tiles, so one address serves everything a map needs.
+  fonts, icons, looks and the regions archive are not in it: the Job
+  uploads them beside the tiles, so one address serves everything a map
+  needs.
 - **The bucket's own contents are the tool's.** Nothing writes to a
   `site/` folder of the bucket but the platform; the tool writes `tiles/`,
-  `fonts/`, `icons/`, `looks/` in the public bucket and `mirror/` in the
-  private one. No ACL on any upload (the bucket decides what is public); no
+  `fonts/`, `icons/`, `looks/` and `regions/` in the public bucket and
+  `mirror/` in the private one. Under `regions/` it deletes only archives
+  (`*.pmtiles`) that neither version of `regions/current.json` names. No
+  ACL on any upload (the bucket decides what is public); no
   change to the buckets' policy, CORS or versioning (the platform owns
   them). Every public bucket answers a page on any origin for reads, with
   `Range` admitted and `ETag`, `Content-Range`, `Accept-Ranges` and

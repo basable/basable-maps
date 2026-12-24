@@ -1,6 +1,6 @@
 //! The manifest documents: what a build is shaped like, what `world` and
-//! each cell weigh and hash, and which build is current. JSON, additions
-//! only: a shipped app reads these for good.
+//! each cell weigh and hash, which build is current, and which regions
+//! archive is. JSON, additions only: a shipped app reads these for good.
 
 use serde::{Deserialize, Serialize};
 
