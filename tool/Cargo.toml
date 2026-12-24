@@ -19,6 +19,8 @@ path = "src/main.rs"
 # uses, so the tool writes exactly what they read. Under Bazel the
 # dependency is the //crate target (BUILD.bazel); the path is for cargo.
 basable-maps = { path = "../crate" }
+# The renderer, for `draw`: a picture of a view from the command line.
+basable-maps-render = { path = "../render" }
 # The writer for the cells; the reader is the tool's own (archive.rs), since
 # a cut walks directories by tile-id span, which pmtiles' readers do not
 # expose.

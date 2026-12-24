@@ -2,7 +2,7 @@
   "binary_crates": [
     "spreet 0.14.0"
   ],
-  "checksum": "6420c615632878b421516b692a99b69ec2917cad3334f0a043dd70b2a12b5fd6",
+  "checksum": "9908a88e8f6b0bb3a5d22db8c198ff047ffe8c20f6c5e752417baa3d6f424590",
   "conditions": {
     "aarch64-apple-darwin": [
       "aarch64-apple-darwin"

@@ -19,7 +19,10 @@ rust_library(
     ),
     aliases = aliases(),
     crate_name = "basable_maps_tool",
-    deps = ["//crate:basable_maps"] + all_crate_deps(normal = True),
+    deps = [
+        "//crate:basable_maps",
+        "//render:basable_maps_render",
+    ] + all_crate_deps(normal = True),
 )
 
 rust_binary(
@@ -29,6 +32,7 @@ rust_binary(
     deps = [
         ":tool",
         "//crate:basable_maps",
+        "//render:basable_maps_render",
     ] + all_crate_deps(normal = True),
 )
 

@@ -10,7 +10,13 @@
 //! basable-maps-tool prune
 //! basable-maps-tool assets   DIR
 //! basable-maps-tool run      [--build YYYYMMDD] [--bbox ...| --shards ...] [--jobs 4] [--no-mirror] [--assets DIR] [--deploy]
+//! basable-maps-tool draw     --source URL|private:KEY --center lon,lat --zoom Z --size WxH --fonts DIR --icons DIR --out FILE
+//!                            [--look FILE | --preset NAME] [--ratio 1] [--dpi D] [--markers "lon,lat,#colour,icon,label;..."] [--threads N]
 //! ```
+//!
+//! `draw` is one picture of a view, on the CPU, at any size: `--size` is
+//! the view in CSS pixels as a live map would have it and `--ratio` how
+//! many device pixels each becomes, so a print is a high ratio.
 //!
 //! `run` is one publish: the assets, mirror, cut, manifest, publish,
 //! prune. With no build it takes the newest one the builds host has. On a
@@ -27,7 +33,9 @@ use std::sync::Arc;
 use basable_maps_tool::archive::Archive;
 use basable_maps_tool::assets::upload;
 use basable_maps_tool::bucket::{Buckets, http_source};
+use basable_maps_render::View;
 use basable_maps_tool::cut::{Selection, cut};
+use basable_maps_tool::draw::{Drawing, draw, parse_markers, read_fonts, read_icons};
 use basable_maps_tool::manifest::write_manifest;
 use basable_maps_tool::measure::{Place, measure, spike_places};
 use basable_maps_tool::mirror::{PART_SIZE, mirror, mirror_key};
@@ -68,7 +76,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args, BoxError> {
     Ok(Args { command, flags, rest })
 }
 
-const USAGE: &str = "usage: basable-maps-tool measure|mirror|cut|manifest|publish|prune|assets|run [flags]; see src/main.rs";
+const USAGE: &str = "usage: basable-maps-tool measure|mirror|cut|manifest|publish|prune|assets|run|draw [flags]; see src/main.rs";
 
 fn main() {
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio");
@@ -131,6 +139,44 @@ async fn run(args: impl Iterator<Item = String>) -> Result<(), BoxError> {
             upload(&*Buckets::from_env()?.public, std::path::Path::new(dir)).await?;
             Ok(())
         }
+        "draw" => {
+            let (store, path) = source(&args, build.as_deref())?;
+            let archive = Arc::new(Archive::open(store, path).await?);
+            let look = match (args.flags.get("look"), args.flags.get("preset")) {
+                (Some(file), _) => basable_maps::Look::from_json(&std::fs::read_to_string(file)?)?,
+                (None, Some(name)) => basable_maps::Look::preset(name),
+                (None, None) => basable_maps::Look::default(),
+            };
+            let (lon, lat) = pair(&args, "center", ',')?;
+            let (width, height) = pair(&args, "size", 'x')?;
+            let view = View { lon, lat, zoom: flag(&args, "zoom", 12.0)?, width, height, ratio: flag(&args, "ratio", 1.0)? };
+            let markers = parse_markers(args.flags.get("markers").map(String::as_str).unwrap_or(""))?;
+            let fonts = read_fonts(std::path::Path::new(args.flags.get("fonts").ok_or("--fonts DIR, holding <stack name>.ttf")?))?;
+            let icons = read_icons(std::path::Path::new(args.flags.get("icons").ok_or("--icons DIR, holding <name>.svg")?))?;
+            let out = args.flags.get("out").ok_or("--out FILE")?;
+            let dpi = match args.flags.get("dpi") {
+                Some(d) => Some(d.parse::<f64>().map_err(|e| format!("--dpi: {e}"))?),
+                None => None,
+            };
+            let threads = flag(&args, "threads", std::thread::available_parallelism().map(usize::from).unwrap_or(1))?;
+            let drawing = Drawing { look: &look, view, markers: &markers, dpi, threads };
+            let started = std::time::Instant::now();
+            let mut file = std::io::BufWriter::new(std::fs::File::create(out)?);
+            let report = draw(Arc::clone(&archive), &drawing, &fonts, &icons, &mut file).await?;
+            std::io::Write::flush(&mut file)?;
+            let traffic = archive.traffic();
+            println!(
+                "draw: {} by {} pixels, {} shapes, {} labels, {:.1} s, {} requests ({}) to {out}",
+                report.width,
+                report.height,
+                report.features,
+                report.labels,
+                started.elapsed().as_secs_f64(),
+                traffic.requests,
+                basable_maps_tool::mib(traffic.bytes)
+            );
+            Ok(())
+        }
         "run" => {
             let mut args = args;
             // The environment, from the hostname the platform fills in: a
@@ -187,6 +233,13 @@ where
         Some(v) => v.parse().map_err(|e| format!("--{name}: {e}").into()),
         None => Ok(default),
     }
+}
+
+/// A flag of two numbers: `--center lon,lat`, `--size 600x400`.
+fn pair(args: &Args, name: &str, separator: char) -> Result<(f64, f64), BoxError> {
+    let text = args.flags.get(name).ok_or_else(|| format!("--{name} a{separator}b"))?;
+    let (a, b) = text.split_once(separator).ok_or_else(|| format!("--{name} a{separator}b"))?;
+    Ok((a.trim().parse().map_err(|e| format!("--{name}: {e}"))?, b.trim().parse().map_err(|e| format!("--{name}: {e}"))?))
 }
 
 fn selection(args: &Args) -> Result<Selection, BoxError> {

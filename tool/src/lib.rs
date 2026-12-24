@@ -8,6 +8,7 @@ pub mod archive;
 pub mod assets;
 pub mod bucket;
 pub mod cut;
+pub mod draw;
 pub mod manifest;
 pub mod measure;
 pub mod mirror;

@@ -170,6 +170,7 @@ name = "basable-maps-tool"
 version = "0.1.0"
 dependencies = [
  "basable-maps",
+ "basable-maps-render",
  "bytes",
  "flate2",
  "futures-util",
