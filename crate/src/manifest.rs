@@ -202,7 +202,7 @@ mod tests {
         assert!(json.contains("\"attribution\": \"© OpenStreetMap\""));
         assert!(json.contains("\"basemap\": \"protomaps-v4\""));
         assert_eq!(Manifest::from_json(json.as_bytes()).unwrap(), m);
-        assert_eq!(m.cell_zooms, ZoomRange { min: 7, max: 14 });
+        assert_eq!(m.cell_zooms, ZoomRange { min: 7, max: 15 });
         assert_eq!(m.world_zooms, ZoomRange { min: 0, max: 6 });
     }
 

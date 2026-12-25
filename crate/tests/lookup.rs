@@ -58,9 +58,10 @@ fn the_right_cell_answers_from_the_cell_zoom_up() {
     // A cell the fixture does not have.
     assert_eq!(tiles.tile(9, 0, 0).unwrap(), None);
     // Above the cells' top zoom the fixture holds nothing (the real cells
-    // go to 14); above 14 the answer is always None.
+    // go to 15); above 15 the answer is always None.
     assert_eq!(tiles.tile(10, 524, 336).unwrap(), None);
     assert_eq!(tiles.tile(15, 0, 0).unwrap(), None);
+    assert_eq!(tiles.tile(16, 0, 0).unwrap(), None);
 }
 
 #[test]

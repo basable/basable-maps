@@ -28,7 +28,7 @@ pmtiles = { version = "=0.28.0", default-features = false, features = ["write"] 
 # One client for S3 (the buckets, through the platform's AWS_* variables),
 # plain HTTP (a planet build by range request) and memory (the tests).
 object_store = { version = "=0.14.2", default-features = false, features = ["aws", "http"] }
-tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-thread", "macros", "fs", "io-util"] }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-thread", "macros", "fs", "io-util", "sync"] }
 futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
 bytes = "=1.12.1"
 serde = { version = "=1.0.229", features = ["derive"] }

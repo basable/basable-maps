@@ -156,7 +156,7 @@ fn the_view_asks_for_the_tiles_under_it() {
     assert_eq!(wanted(&style, &wide), [id(12, 2102, 1346), id(12, 2103, 1346), id(12, 2104, 1346)]);
     // Past the source's last zoom the tiles of that zoom are taken.
     let close = View { zoom: 16.4, width: 300.0, height: 300.0, ..tile_view(1.0) };
-    assert!(wanted(&style, &close).iter().all(|t| t.z == 14));
+    assert!(wanted(&style, &close).iter().all(|t| t.z == 15));
 }
 
 #[test]

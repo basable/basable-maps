@@ -5,7 +5,7 @@
     "connectrpc-codegen 0.9.0",
     "spreet 0.14.0"
   ],
-  "checksum": "c1704e8c6abfb816d48fbb8eb9ef041e0acff66924faf2ff395c9bb6635e9ebe",
+  "checksum": "29c5b85e4d745f31b68c4e327a3fbb4cbd303422d0e2918e4c82d6c0c6b43c0f",
   "conditions": {
     "aarch64-apple-darwin": [
       "aarch64-apple-darwin"

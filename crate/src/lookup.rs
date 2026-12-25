@@ -45,7 +45,7 @@ impl<A: Archives> Tiles<A> {
 
     /// The bytes of a tile as the archive stores them (gzip, for the
     /// basemap's tiles), or `None` where no archive holds it. Above the
-    /// cell zoom range the answer is `None`: MapLibre overzooms from 14.
+    /// cell zoom range the answer is `None`: MapLibre overzooms from 15.
     pub fn tile(&self, z: u8, x: u32, y: u32) -> Result<Option<Bytes>, Error> {
         self.find(z, x, y, |reader, coord| reader.get_tile(coord))
     }

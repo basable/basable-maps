@@ -3,9 +3,10 @@
 //! put in the public bucket under its key. A cell whose object already
 //! carries the hash is skipped, so a run that was cut short continues; a
 //! cell the previous run's shard lists and the bucket still holds is
-//! skipped without being cut again. The pod holds one cell at a time.
+//! skipped without being cut again. The pod holds a few cells at a time,
+//! bounded by their bytes ([`IN_FLIGHT_MIB`]), not only by their count.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Seek, SeekFrom, Write};
 use std::sync::{Arc, Mutex};
 
@@ -14,6 +15,7 @@ use bytes::Bytes;
 use futures_util::{StreamExt, stream};
 use object_store::ObjectStore;
 use pmtiles::{PmTilesWriter, TileCoord, TileId, TileType};
+use tokio::sync::Semaphore;
 
 use crate::archive::{Archive, Entry};
 use crate::bucket::{get, head, put_archive, put_json, sha256};
@@ -119,6 +121,23 @@ fn world_bounds() -> Bounds {
     cell::tile_bounds(0, 0, 0)
 }
 
+/// The tile bytes of the cells being cut at once, in MiB. `--jobs` bounds
+/// how many cells are in flight; this bounds what they weigh, because a
+/// cell is held in memory about twice over (its tiles as fetched, and the
+/// archive written from them) and cells differ a hundredfold: the ocean is
+/// a few hundred bytes, a city centre 100 MiB, Tokyo 196. Four city cells
+/// at once would pass the Job's limit; under this budget they take turns,
+/// and a cell heavier than the whole budget is cut alone.
+pub const IN_FLIGHT_MIB: u32 = 256;
+
+/// What a cell takes of the budget: the MiB of its distinct tiles, at
+/// least one, at most all of it.
+fn weight(entries: &[Entry]) -> u32 {
+    let mut seen = HashSet::new();
+    let bytes: u64 = entries.iter().filter(|e| seen.insert((e.offset, e.length))).map(|e| u64::from(e.length)).sum();
+    u32::try_from(bytes.div_ceil(1 << 20)).unwrap_or(IN_FLIGHT_MIB).clamp(1, IN_FLIGHT_MIB)
+}
+
 /// One shard: its 64 cells, then its document.
 pub async fn cut_shard(
     source: Arc<Archive>,
@@ -134,13 +153,15 @@ pub async fn cut_shard(
         None => None,
     };
     let build = build.to_owned();
+    let budget = Arc::new(Semaphore::new(IN_FLIGHT_MIB as usize));
     let results: Vec<Result<Outcome, BoxError>> = stream::iter(shard.cells())
         .map(|cell| {
             let source = Arc::clone(&source);
             let public = Arc::clone(&public);
+            let budget = Arc::clone(&budget);
             let build = build.clone();
             let listed = previous.as_ref().and_then(|p| p.cell(cell.x, cell.y).cloned());
-            async move { cut_cell(&source, &*public, &build, cell, listed).await }
+            async move { cut_cell(&source, &*public, &build, cell, listed, &budget).await }
         })
         .buffer_unordered(jobs.max(1))
         .collect()
@@ -187,6 +208,7 @@ async fn cut_cell(
     build: &str,
     cell: Cell,
     listed: Option<CellEntry>,
+    budget: &Semaphore,
 ) -> Result<Outcome, BoxError> {
     let key = keys::cell(build, cell);
     let there = head(public, &key).await?;
@@ -205,6 +227,9 @@ async fn cut_cell(
     if entries.is_empty() {
         return Ok(Outcome::Empty);
     }
+    // Held until the archive is in the bucket: from here the cell's tiles
+    // and then its archive are in memory.
+    let _held = budget.acquire_many(weight(&entries)).await?;
     let metadata = format!(
         r#"{{"name":"basable-maps {build} cell {}/{}","attribution":"{}"}}"#,
         cell.x,
@@ -312,5 +337,18 @@ mod tests {
         assert!(Selection::parse_bbox("1,2,3").is_err());
         assert!(Selection::parse_bbox("5,2,3,4").is_err());
         assert!(Selection::parse_shards("64/0").is_err());
+    }
+
+    #[test]
+    fn a_cell_weighs_its_distinct_tiles_within_the_budget() {
+        let tile = |tile_id, offset, length| Entry { tile_id, run_length: 1, length, offset };
+        // The ocean: one small tile named by every id. It still takes a permit.
+        assert_eq!(weight(&[tile(1, 0, 300), tile(2, 0, 300), tile(3, 0, 300)]), 1);
+        // Two tiles of 3 MiB, one of them named twice, and a third of 1 byte: 6 MiB and a bit.
+        let three = 3 << 20;
+        assert_eq!(weight(&[tile(1, 0, three), tile(2, 0, three), tile(3, u64::from(three), three), tile(4, 99, 1)]), 7);
+        // Heavier than the whole budget: all of it, so the cell is cut alone and never waits for ever.
+        let heavy: Vec<Entry> = (0..200).map(|i| tile(i, i << 32, 2 << 20)).collect();
+        assert_eq!(weight(&heavy), IN_FLIGHT_MIB);
     }
 }

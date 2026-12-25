@@ -33,11 +33,12 @@ with `--deploy`.
 4. **The cut** (`cut`): `world` first (every tile of zooms 0 to 6, with the
    build's own metadata), then shard by shard (4,096 zoom-6 tiles, row by
    row; a bounding box or a list of shards limits a run). For each of a
-   shard's 64 cells, concurrently (`--jobs`, 4 by default):
+   shard's 64 cells, concurrently (`--jobs`, 4 by default, and never more
+   than 256 MiB of tiles in flight, so heavy cells take turns):
    - a HEAD of the cell's object. If the previous run's shard document lists
      the cell with the size and hash the object carries, the cell is skipped
      without being cut.
-   - otherwise the entries of the cell's eight tile-id spans (zooms 7 to 14)
+   - otherwise the entries of the cell's nine tile-id spans (zooms 7 to 15)
      are read from the source's directories (the root once, the leaves as
      they are touched and kept), the tiles fetched in a few coalesced range
      reads, and the archive assembled in memory through pmtiles' stream
@@ -105,21 +106,32 @@ same properties.
 
 From spike S1 against build 20261106 (129.8 GiB, zooms 0 to 15, 1.43
 billion addressed tiles of which 137 million are distinct): `world` is 43
-MiB; a zoom-9 cell at zooms 7 to 14 is 35 MiB (Amsterdam), 42 (London), 38
-(Paris); the ocean cell is one shared tile. The planet below zoom 15 is
-about 50 GiB by the measured cells' share.
+MiB; the ocean cell is one shared tile. The cells hold every zoom the
+build has above `world`, so a cut planet weighs what the build does, about
+130 GiB. A zoom-9 cell at zooms 7 to 15, measured against build 20261223:
+100 MiB (Amsterdam), 101 (London), 113 (Paris), 98 (New York), 196 (Tokyo),
+5 (the Highlands). Zoom 15 is most of that: the same cells at zooms 7 to 14
+are 35, 42, 38 and 3 MiB, and a planet cut there about 50 GiB. It is kept
+because it is the basemap's full detail, which a street-level print wants;
+a browser pays nothing for it, since it reads only the tiles it draws.
 
 A planet run is a mirror of 130 GiB and 262,144 cells. Spike S5 (the Job
 within a tenant's limits: scratch space, memory, a run of hours, outbound
 reads) is answered by timing preview's run and estimating from it. The Job
-holds one cell or one part in memory (1 GiB is its limit) and writes
-nothing to disk; `/tmp` is an empty volume of 2 GiB on a read-only root.
+holds a few cells or one part in memory (1 GiB is its limit) and writes
+nothing to disk; `/tmp` is an empty volume of 2 GiB on a read-only root. A
+cell is in memory about twice over, so the cut bounds the tiles in flight
+to 256 MiB: cutting the shard over Amsterdam (64 cells, 1,967 MiB) with
+four jobs peaked at 690 MiB without the bound and 452 MiB with it (the
+second run assembled every cell and uploaded none, the bucket holding them
+already), in the same three minutes. Without it four cells of Tokyo's
+weight at once would pass the limit.
 
 Storage is billed per GiB-month, requests per million, writes and lists
 costing more than reads, deletes and download bandwidth free. A planet
 publish writes about 266,000 objects and reads the bucket as many times
-(the HEADs); the shards are 4,096 writes. Keeping two builds is about 100
-GiB plus the mirror while it exists.
+(the HEADs); the shards are 4,096 writes. Keeping two builds is about 260
+GiB, plus the mirror of 130 GiB while it exists.
 
 ## What to check on preview (spikes S4 and S5)
 

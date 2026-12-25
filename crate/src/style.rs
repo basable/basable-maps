@@ -447,7 +447,7 @@ mod tests {
         assert_eq!(style["sprite"], "https://maps.example/icons/sprite");
         assert_eq!(style["sources"][SOURCE]["tiles"], json!([TILE_URL]));
         assert_eq!(style["sources"][SOURCE]["attribution"], ATTRIBUTION);
-        assert_eq!(style["sources"][SOURCE]["maxzoom"], 14);
+        assert_eq!(style["sources"][SOURCE]["maxzoom"], 15);
         let text = style.to_string();
         let urls: Vec<&str> = text.match_indices("://").map(|(i, _)| &text[i.saturating_sub(10)..(i + 20).min(text.len())]).collect();
         for url in urls {

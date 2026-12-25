@@ -2,7 +2,7 @@
 //! handful of flags do not need a dependency.
 //!
 //! ```text
-//! basable-maps-tool measure  [--source URL|private:KEY] [--cell-zoom 9] [--top-zoom 14] [name=lon,lat ...]
+//! basable-maps-tool measure  [--source URL|private:KEY] [--cell-zoom 9] [--top-zoom 15] [name=lon,lat ...]
 //! basable-maps-tool mirror   --build YYYYMMDD [--url URL]
 //! basable-maps-tool cut      --build YYYYMMDD [--source URL|private:KEY] [--bbox w,s,e,n | --shards x/y,...] [--jobs 4]
 //! basable-maps-tool manifest --build YYYYMMDD

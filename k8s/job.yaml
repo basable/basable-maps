@@ -61,8 +61,11 @@ spec:
           volumeMounts:
             - name: scratch
               mountPath: /tmp
-          # A cell is held in memory while it is assembled (tens of MiB);
-          # the mirror holds one 64 MiB part. CPU is for hashing and the
+          # A cell is held in memory while it is assembled, about twice
+          # over, and a city's is 100 to 200 MiB; the tool bounds the cells
+          # in flight to 256 MiB of tiles (tool/src/cut.rs), which is what
+          # keeps it under this limit whatever `--jobs` says. The mirror
+          # holds one 64 MiB part. CPU is for hashing and the
           # directories' gzip, and may burst.
           resources:
             requests:

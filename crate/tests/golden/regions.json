@@ -981,7 +981,7 @@
   "sources": {
     "basable": {
       "attribution": "© OpenStreetMap",
-      "maxzoom": 14,
+      "maxzoom": 15,
       "minzoom": 0,
       "tiles": [
         "basable://tiles/{z}/{x}/{y}"

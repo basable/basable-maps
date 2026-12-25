@@ -1,12 +1,13 @@
 //! The grid: a coordinate names its cell, and a cell names its tiles.
 //!
 //! The planet is one `world` archive with zooms 0 to 6 and a fixed grid of
-//! zoom-9 cells, each an archive holding zooms 7 to 14 of its square: the
+//! zoom-9 cells, each an archive holding zooms 7 to 15 of its square: the
 //! tiles inside it from zoom 9 up, and its one ancestor tile at zooms 7 and
 //! 8, so a cell draws on its own. The manifest is sharded by zoom-6 tile, 64
-//! cells to a shard. The numbers are spike S1 of the plan (a city centre's
-//! cell is 35 to 42 MiB at these zooms; zoom 15 would cost 2.3 to 2.7 times
-//! the bytes).
+//! cells to a shard. Zoom 15 is the basemap's last zoom and its full
+//! detail, so the cells keep it: a city centre's cell is 100 to 113 MiB,
+//! Tokyo's 196, where zooms 7 to 14 alone were 35 to 42 (measured against
+//! build 20261223).
 
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +18,7 @@ pub const CELL_ZOOM: u8 = 9;
 /// The lowest zoom a cell archive holds (its ancestor tile at this zoom).
 pub const CELL_MIN_ZOOM: u8 = 7;
 /// The highest zoom a cell archive holds; MapLibre overzooms above it.
-pub const CELL_MAX_ZOOM: u8 = 14;
+pub const CELL_MAX_ZOOM: u8 = 15;
 /// The lowest zoom of the `world` archive.
 pub const WORLD_MIN_ZOOM: u8 = 0;
 /// The highest zoom of the `world` archive.
@@ -144,7 +145,7 @@ impl Cell {
     /// The cells whose archives hold a tile, in the order a lookup tries
     /// them: one cell from the cell zoom up, the 4, 16 or 64 cells under the
     /// tile at zooms 8, 7 and 6 (each holds the ancestor tile, so any one
-    /// that is present answers). Empty outside zooms 7 to 14.
+    /// that is present answers). Empty outside zooms 7 to 15.
     pub fn holding(z: u8, x: u32, y: u32) -> Vec<Cell> {
         if !(CELL_MIN_ZOOM..=CELL_MAX_ZOOM).contains(&z) || x >= 1 << z || y >= 1 << z {
             return Vec::new();
@@ -270,6 +271,7 @@ mod tests {
             (12, 19_854_549, 19_854_612),
             (13, 79_418_197, 79_418_452),
             (14, 317_672_789, 317_673_812),
+            (15, 1_270_691_157, 1_270_695_252),
         ];
         for (z, first, last) in expected {
             assert_eq!(amsterdam.span(z).unwrap(), TileSpan { first, last }, "zoom {z}");
@@ -281,7 +283,7 @@ mod tests {
         assert_eq!(span_at(8, 131, 84, 7).unwrap(), TileSpan { first: 19_388, last: 19_388 });
         assert_eq!(sydney.span(10).unwrap().len(), 4);
         assert!(amsterdam.span(6).is_err());
-        assert!(amsterdam.span(15).is_err());
+        assert!(amsterdam.span(16).is_err());
     }
 
     #[test]
@@ -314,6 +316,7 @@ mod tests {
 
     #[test]
     fn the_cells_holding_a_tile() {
+        assert_eq!(Cell::holding(15, 16800, 10800), vec![Cell { x: 262, y: 168 }]);
         assert_eq!(Cell::holding(14, 8400, 5400), vec![Cell { x: 262, y: 168 }]);
         assert_eq!(Cell::holding(9, 262, 168), vec![Cell { x: 262, y: 168 }]);
         let under_z8 = Cell::holding(8, 131, 84);
@@ -322,7 +325,7 @@ mod tests {
         assert_eq!(under_z8[3], Cell { x: 263, y: 169 });
         assert_eq!(Cell::holding(7, 65, 42).len(), 16);
         assert!(Cell::holding(6, 32, 21).is_empty());
-        assert!(Cell::holding(15, 0, 0).is_empty());
+        assert!(Cell::holding(16, 0, 0).is_empty());
         assert!(Cell::holding(9, 512, 0).is_empty());
     }
 

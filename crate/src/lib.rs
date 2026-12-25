@@ -13,7 +13,7 @@
 //! tiles/<build>/manifest.json            the build's shape and `world`
 //! tiles/<build>/manifest/<x>/<y>.json    one zoom-6 tile's 64 cells: bytes, sha256
 //! tiles/<build>/world.pmtiles            zooms 0 to 6, the planet
-//! tiles/<build>/cells/<x>/<y>.pmtiles    one zoom-9 cell, zooms 7 to 14
+//! tiles/<build>/cells/<x>/<y>.pmtiles    one zoom-9 cell, zooms 7 to 15
 //! ```
 //!
 //! Beside it, for a look that fills countries or provinces with colour

@@ -48,7 +48,7 @@ environment:
 <maps>/tiles/<build>/manifest.json            schema, cell zoom (9), the zooms, attribution, world: bytes, sha256
 <maps>/tiles/<build>/manifest/<x>/<y>.json    one zoom-6 tile's cells (up to 64): bytes, sha256
 <maps>/tiles/<build>/world.pmtiles            zooms 0 to 6, the planet (43 MiB)
-<maps>/tiles/<build>/cells/<x>/<y>.pmtiles    one zoom-9 cell, zooms 7 to 14 (a city centre is 35 to 42 MiB, the ocean a few hundred bytes)
+<maps>/tiles/<build>/cells/<x>/<y>.pmtiles    one zoom-9 cell, zooms 7 to 15 (a city centre is 100 to 113 MiB, Tokyo 196, the ocean a few hundred bytes)
 <maps>/fonts/<stack>/<range>.pbf              Noto Sans Regular, Medium, Italic
 <maps>/icons/sprite.json, .png, @2x           the icons, a signed-distance-field sprite
 <maps>/looks/<preset>.json                    light, dark, paper, forest, blueprint
@@ -58,7 +58,7 @@ environment:
 ```
 
 A coordinate names its cell: `Cell::containing(lon, lat)` at zoom 9. A cell's
-archive holds its own tiles from zoom 9 to 14 and its one ancestor tile at
+archive holds its own tiles from zoom 9 to 15 and its one ancestor tile at
 zooms 7 and 8, so it draws on its own; the manifest shard of its zoom-6 tile
 says what it weighs and hashes before anyone fetches it. `current.json` is
 moved last and names the previous build, which stays one more cycle for a
@@ -323,7 +323,7 @@ environment from `PUBLIC_HOSTNAME`. `BUILDS_URL` is where the daily builds are
 (`https://build.protomaps.com`, named `YYYYMMDD.pmtiles`).
 
 ```text
-basable-maps-tool measure  [--source URL|private:KEY] [--cell-zoom 9] [--top-zoom 14] [name=lon,lat ...]
+basable-maps-tool measure  [--source URL|private:KEY] [--cell-zoom 9] [--top-zoom 15] [name=lon,lat ...]
 basable-maps-tool mirror   --build YYYYMMDD [--url URL]
 basable-maps-tool cut      --build YYYYMMDD [--source URL|private:KEY] [--bbox w,s,e,n | --shards x/y,...] [--jobs 4]
 basable-maps-tool manifest --build YYYYMMDD
@@ -364,7 +364,7 @@ What waits on a person, in order:
    for the migrations and `-tool` for the publishing tool. Commit.
 3. **Preview.** Push `dev`: the workflow builds, tests and pushes the images,
    and the deploy's Job cuts the Netherlands from the builds host into
-   preview's public bucket (a few hundred MiB, minutes) and uploads the
+   preview's public bucket (a few GiB; one of its four shards is 2 GiB) and uploads the
    fonts, icons, looks and regions. The site at the preview hostname should then draw
    the Netherlands from `world` and Amsterdam from its cell. This is spike S4
    (range reads through the platform's hostname from a browser) and S5 (the

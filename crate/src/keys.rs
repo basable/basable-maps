@@ -26,7 +26,7 @@ pub fn world(build: &str) -> String {
     format!("{PREFIX}/{build}/world.pmtiles")
 }
 
-/// `tiles/<build>/cells/<x>/<y>.pmtiles`: one cell, zooms 7 to 14.
+/// `tiles/<build>/cells/<x>/<y>.pmtiles`: one cell, zooms 7 to 15.
 pub fn cell(build: &str, cell: Cell) -> String {
     format!("{PREFIX}/{build}/cells/{}/{}.pmtiles", cell.x, cell.y)
 }

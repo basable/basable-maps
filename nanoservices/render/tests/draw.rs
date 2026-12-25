@@ -77,7 +77,7 @@ fn bucket() -> Arc<Simulator> {
     let sim = Arc::new(Simulator::new());
     sim.put(keys::current(), format!("{{\"build\":\"{BUILD}\"}}").into_bytes());
     sim.put(keys::world(BUILD), archive(vec![((3, 4, 2), half_lake("Europa")), ((6, 32, 21), sea())], 0, 6));
-    sim.put(keys::cell(BUILD, CELL), archive(vec![(TILE, half_lake("Amsterdam"))], 7, 14));
+    sim.put(keys::cell(BUILD, CELL), archive(vec![(TILE, half_lake("Amsterdam"))], 7, 15));
     sim
 }
 
