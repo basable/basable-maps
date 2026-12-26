@@ -349,19 +349,17 @@ needs nothing but the network. The other commands need the two buckets.
 
 What waits on a person, in order:
 
-1. **The GitHub repository.** Create `basable-maps` (public) under the
-   `basable` GitHub organisation the platform's git connection can create
-   repositories in, and push this tree: `main` as given, and `dev` from it.
-2. **The Basable project.** `create_project` on the repository under the
-   organisation whose request cap fits a map host (the reads are metered). It
-   gives the project its three-word name and its hostnames; write that name
-   over `project-placeholder` wherever it stands (`grep -rn
-   project-placeholder`): `app/BUILD.bazel`, `db/app/BUILD.bazel`,
-   `tool/BUILD.bazel`, `k8s/app/deployment.yaml`, `k8s/dbmate/job.yaml`,
-   `k8s/job.yaml`, `k8s/cronjob.yaml`, `.github/workflows/build.yaml` and
-   the docs that quote it. The image paths are
-   `registry.basable.com/<name>/basable-maps` for the app, with `-dbmate`
-   for the migrations and `-tool` for the publishing tool. Commit.
+1. **The GitHub repository.** Done 2026-12-26: `basable/basable-maps`,
+   public, with `main` and `dev`. The platform's GitHub app sees selected
+   repositories only, so it was given this one by hand.
+2. **The Basable project.** Done 2026-12-26: `basable-maps` under the
+   organisation De Appje (the reads are metered there), connected to the
+   repository. Its three-word name is `abandon-above-tray`, which stands
+   in `app/BUILD.bazel`, `db/app/BUILD.bazel`, `tool/BUILD.bazel`,
+   `k8s/app/deployment.yaml`, `k8s/dbmate/job.yaml`, `k8s/job.yaml`,
+   `k8s/cronjob.yaml` and `.github/workflows/build.yaml`. The image paths
+   are `registry.basable.com/abandon-above-tray/basable-maps` for the app,
+   with `-dbmate` for the migrations and `-tool` for the publishing tool.
 3. **Preview.** Push `dev`: the workflow builds, tests and pushes the images,
    and the deploy's Job cuts the Netherlands from the builds host into
    preview's public bucket (a few GiB; one of its four shards is 2 GiB) and uploads the

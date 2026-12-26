@@ -54,8 +54,8 @@ platform's own statement of them is `get_system_prompt` for the project.
   `k8s/job.yaml` and `k8s/cronjob.yaml` (`...-tool`). The workflow's Render
   step pins each to the digest of the image the run pushed, matched by
   NAME. Never `:latest` under `k8s/`; the lint step refuses it. `<project>`
-  is the project's three-word name, `project-placeholder` until the project
-  exists (README.md, "Before the first publish").
+  is the project's three-word name, `abandon-above-tray` since the project
+  was created on 2026-12-26 (README.md, "Before the first publish").
 - **Apply waves.** `basable.com/apply-wave` (an integer in quotes, lower
   first, negative allowed) gates a wave on the previous wave's Deployments
   and StatefulSets being ready, its Jobs completed, and any custom resource

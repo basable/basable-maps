@@ -41,4 +41,4 @@ test:ci --test_env=TEST_DATABASE_URL
 # Remote cache (the platform's, per tenant): filled in when it is provisioned,
 # with the platform's cache address and the project's name.
 # build:ci --remote_cache=https://<cache host>
-# build:ci --remote_instance_name=project-placeholder/basable-maps
+# build:ci --remote_instance_name=abandon-above-tray/basable-maps

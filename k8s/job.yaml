@@ -41,7 +41,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: publish
-          image: registry.basable.com/project-placeholder/basable-maps-tool
+          image: registry.basable.com/abandon-above-tray/basable-maps-tool
           args: ["run", "--deploy", "--assets", "/assets"]
           envFrom:
             # The buckets' key: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,

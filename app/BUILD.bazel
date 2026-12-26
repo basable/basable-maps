@@ -36,7 +36,7 @@ rust_server(
     # The image path is the platform's: registry.basable.com/<project>/<repo>,
     # where <project> is the three words the Basable project gets when it is
     # created. Until then a placeholder, which nothing pushes.
-    repositories = ["registry.basable.com/project-placeholder/basable-maps"],
+    repositories = ["registry.basable.com/abandon-above-tray/basable-maps"],
     # The config seed at /config/base, read at boot (CONFIG_SEED_DIR), and
     # the renderer's font faces and icons at /render-assets
     # (RENDER_ASSETS_DIR).

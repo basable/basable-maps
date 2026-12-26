@@ -121,6 +121,6 @@ image(
     base = "@distroless_cc_linux_amd64",
     binary = ":basable-maps-tool",
     extra_tars = [":assets_layer"],
-    repositories = ["registry.basable.com/project-placeholder/basable-maps-tool"],
+    repositories = ["registry.basable.com/abandon-above-tray/basable-maps-tool"],
     user = "65532",
 )

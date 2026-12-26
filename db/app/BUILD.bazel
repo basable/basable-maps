@@ -13,5 +13,5 @@ dbmate_image(
     name = "dbmate",
     migrations = [":migrations"],
     # Pushed as <repository>-dbmate (k8s/infra/dbmate.bzl).
-    repositories = ["registry.basable.com/project-placeholder/basable-maps"],
+    repositories = ["registry.basable.com/abandon-above-tray/basable-maps"],
 )

@@ -97,7 +97,7 @@ jobs:
       - name: Set image name
         run: |
           repo="${GITHUB_REPOSITORY##*/}"
-          echo "IMAGE_NAME=project-placeholder/${repo,,}" >> "$GITHUB_ENV"
+          echo "IMAGE_NAME=abandon-above-tray/${repo,,}" >> "$GITHUB_ENV"
 
       - name: Lint manifests
         run: |

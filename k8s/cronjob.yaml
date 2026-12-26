@@ -37,7 +37,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: publish
-              image: registry.basable.com/project-placeholder/basable-maps-tool
+              image: registry.basable.com/abandon-above-tray/basable-maps-tool
               args: ["run", "--assets", "/assets"]
               envFrom:
                 - secretRef:

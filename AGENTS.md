@@ -169,7 +169,7 @@ condition), the migration Job and the publish Job (0), then the app and
 the HTTPRoute (1). The monthly publish is a CronJob beside them. Three
 images, each kept as a literal path under `k8s/` and pinned by the workflow
 to the digest it pushed: the app's
-(`registry.basable.com/project-placeholder/basable-maps`), the migrations'
+(`registry.basable.com/abandon-above-tray/basable-maps`), the migrations'
 (`-dbmate`) and the publishing tool's (`-tool`). The site is no image: the
 same run uploads `//site:dist` as the `static` artifact and the platform
 serves it at `/` from the environment's public bucket (`objectStorage: {}`

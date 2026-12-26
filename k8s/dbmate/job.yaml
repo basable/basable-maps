@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: dbmate
-          image: registry.basable.com/project-placeholder/basable-maps-dbmate
+          image: registry.basable.com/abandon-above-tray/basable-maps-dbmate
           args: ["--wait", "--wait-timeout", "300s", "up"]
           env:
             - name: DATABASE_URL
