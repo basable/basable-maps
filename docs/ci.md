@@ -32,7 +32,12 @@ What follows from it:
 
 - **The container is bare.** The first step installs the C toolchain
   (rules_rust links with it, the crates' build scripts compile with it:
-  FreeType for the glyphs; cmake is aws-lc-sys's fallback), git (without it `actions/checkout`
+  FreeType for the glyphs; cmake is aws-lc-sys's fallback), zlib1g-dev
+  (`zlib.h` for the libpng that freetype-sys compiles beside FreeType: its
+  build script looks for it on the system only, which a Mac and the
+  platform's Ubuntu runner have and this container did not, so the first
+  run here failed at it on 2026-12-26; only the glyph tool links it, and
+  no image does), git (without it `actions/checkout`
   downloads an archive with no history), zstd (the cache entries' format),
   curl and jq, kustomize and helm, and on GitHub gh. The VM's preinstalled
   tools are not visible from inside.

@@ -61,7 +61,10 @@ jobs:
       # The container starts with the image's packages alone. The C toolchain
       # is what rules_rust links with and the crates' build scripts compile
       # with (FreeType for the glyphs; cmake is aws-lc-sys's fallback when
-      # its cc build is refused); git is for the checkout (without it
+      # its cc build is refused); zlib1g-dev is zlib.h for the libpng that
+      # freetype-sys compiles beside FreeType, which it takes from the
+      # system and nowhere else (only the glyph tool, run at build, links
+      # it; no image carries it); git is for the checkout (without it
       # actions/checkout downloads an archive with no history, and the
       # breaking-change check needs the branches); python3 runs rules_pkg's
       # build_tar (the migrations tarball, the assets layer); zstd keeps the
@@ -75,7 +78,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential ca-certificates cmake curl git jq python3 zstd
+          apt-get install -y --no-install-recommends build-essential ca-certificates cmake curl git jq python3 zlib1g-dev zstd
           curl -fsSL "https://github.com/bazelbuild/bazelisk/releases/download/v1.30.0/bazelisk-linux-amd64" -o /usr/local/bin/bazel && chmod +x /usr/local/bin/bazel
           curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz" | tar -xz -C /usr/local/bin kustomize
           curl -fsSL "https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz" | tar -xz --strip-components=1 -C /usr/local/bin linux-amd64/helm
