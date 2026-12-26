@@ -41,9 +41,29 @@ pub struct Settings {
     /// number `render` holds itself to: a request over it is refused when
     /// it is made, not after it has waited its turn.
     pub max_pixels: u64,
-    /// The public address of the bucket (`S3_PUBLIC_URL`), which a done
-    /// print's address starts with.
+    /// The public address of the bucket, which a done print's address
+    /// starts with: `S3_PUBLIC_URL` as the platform names the bucket, or
+    /// the bucket's own name where `MAPS_URL_FOR_HOST` gives one for the
+    /// host this environment answers at (`PUBLIC_BASE_URL`).
     pub public_url: String,
+}
+
+/// The bucket's public address for the host the app answers at. `named` is
+/// `MAPS_URL_FOR_HOST`: `host=address` pairs, several by a comma, naming a
+/// bucket that has an address of its own (one that reaches it without the
+/// platform's gateway). A host it does not name gets `bucket`, the
+/// platform's name for the bucket, so preview needs no entry.
+pub fn public_address(base_url: &str, named: &str, bucket: &str) -> String {
+    let host = base_url.split_once("://").map_or(base_url, |(_, rest)| rest);
+    let host = host.split(['/', ':']).next().unwrap_or_default();
+    named
+        .split(',')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(name, address)| !host.is_empty() && name.trim().eq_ignore_ascii_case(host) && !address.trim().is_empty())
+        .map_or(bucket, |(_, address)| address)
+        .trim()
+        .trim_end_matches('/')
+        .to_owned()
 }
 
 impl Default for Settings {
@@ -59,7 +79,11 @@ impl Settings {
         Settings {
             retention: number("PRINT_RETENTION_HOURS").map(|h| Duration::from_secs(h * 3600)).unwrap_or(d.retention),
             max_pixels: number("PRINT_MAX_PIXELS").unwrap_or(d.max_pixels),
-            public_url: std::env::var("S3_PUBLIC_URL").unwrap_or_default().trim_end_matches('/').to_owned(),
+            public_url: public_address(
+                &std::env::var("PUBLIC_BASE_URL").unwrap_or_default(),
+                &std::env::var("MAPS_URL_FOR_HOST").unwrap_or_default(),
+                &std::env::var("S3_PUBLIC_URL").unwrap_or_default(),
+            ),
         }
     }
 }
@@ -113,5 +137,30 @@ where
         basable_app::Loops::new()
             .worker(types::print::worker(router, self))
             .ticker(basable_app::Ticker::new("sweep_expired", std::time::Duration::from_secs(3600), move |ctx| Box::pin(self.tick_sweep_expired(ctx, sender))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::public_address;
+
+    const NAMED: &str = "maps.basable.com=https://tiles.maps.basable.com/";
+    const BUCKET: &str = "https://one-two-three.public.s3.live.basable.com/";
+
+    #[test]
+    fn a_named_host_reads_the_buckets_own_address() {
+        assert_eq!(public_address("https://maps.basable.com", NAMED, BUCKET), "https://tiles.maps.basable.com");
+        assert_eq!(public_address("https://Maps.Basable.com:443/api/", NAMED, BUCKET), "https://tiles.maps.basable.com");
+        assert_eq!(public_address("https://b.example", "a.example=https://x.example, b.example = https://y.example", BUCKET), "https://y.example");
+    }
+
+    #[test]
+    fn any_other_host_keeps_the_platforms_name_for_the_bucket() {
+        let bucket = "https://one-two-three.public.s3.live.basable.com";
+        assert_eq!(public_address("https://one-two-three.live.basable.com", NAMED, BUCKET), bucket);
+        assert_eq!(public_address("https://one-two-three.preview.basable.com", NAMED, BUCKET), bucket);
+        assert_eq!(public_address("https://maps.basable.com", "", BUCKET), bucket);
+        assert_eq!(public_address("https://maps.basable.com", "maps.basable.com=", BUCKET), bucket);
+        assert_eq!(public_address("", "=https://x.example", BUCKET), bucket);
     }
 }

@@ -376,7 +376,28 @@ What waits on a person, in order:
    planet (hours; the plan's §5 estimates it from preview's run), writes the
    manifest, moves the pointer and prunes. A Job that dies continues where it
    was when it is started again.
-5. **The address.** Before an app ships with the address built in, decide on
-   the plan's open call 5: the bucket's own hostname as the platform makes it,
-   or a name of its own that reaches the bucket directly. `site/config.js`
-   derives the bucket's hostname from the page's; a custom name goes there.
+5. **The address.** Live answers at two names of its own, which is what an
+   app builds in (decided 2026-12-26; preview keeps the platform's names):
+   `maps.basable.com` for the site and `/api/`, and
+   `tiles.maps.basable.com` for the bucket, read directly. Once live has
+   deployed:
+   - Give the project the first name: its tenant id under
+     `domain_operator.platform_hostnames` in the platform's controller
+     configuration (a name inside the platform's own domain is refused
+     without it), and a deploy of the controller.
+   - Bind `maps.basable.com` to live as a custom hostname, CNAME mode, and
+     make the two records it names in the `basable.com` zone, DNS only: the
+     name itself to live's three-word hostname, and
+     `_acme-challenge.maps` to the target shown. When it serves, make it
+     the primary hostname. The next deploy then fills `PUBLIC_BASE_URL`
+     with it and the route answers on both names.
+   - Attach `tiles.maps.basable.com` to live's public bucket in Cloudflare
+     (R2, the bucket, Settings, Custom Domains). The certificate takes two
+     to three minutes. The bucket's cross-origin rule answers there too.
+     The platform neither knows this name nor removes it.
+
+   The repository already hands the names out by the host it answers at:
+   `MAPS_URL_FOR_HOST` in `k8s/app/deployment.yaml` (a done print's
+   address) and `named` in `site/config.js` (where the page reads the
+   map). Both fall back to the platform's names for any other host, so
+   nothing breaks before the names exist.

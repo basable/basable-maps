@@ -33,4 +33,7 @@ reconcile pass and its teardown, the two adapters over the public bucket
 Settings, from the environment: `PRINT_RETENTION_HOURS` (168),
 `PRINT_MAX_PIXELS` (160,000,000, the same number `render` holds itself
 to), `S3_PUBLIC_URL` and the bucket's variables from the `object-storage`
-Secret.
+Secret. A done print's address starts with `S3_PUBLIC_URL`, or with the
+bucket's own name where `MAPS_URL_FOR_HOST` gives one for the host the app
+answers at (`PUBLIC_BASE_URL`): `maps.basable.com` reads
+`https://tiles.maps.basable.com`.

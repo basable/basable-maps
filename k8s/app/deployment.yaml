@@ -89,6 +89,15 @@ spec:
             # How long a print's file stays in the bucket.
             - name: PRINT_RETENTION_HOURS
               value: "168"
+            # The bucket's own address where an environment has one, by the
+            # host the app answers at (PUBLIC_BASE_URL): a done print's
+            # address then starts with it, not with S3_PUBLIC_URL. Live
+            # answers at maps.basable.com once that name is its primary
+            # hostname, and its bucket is reached at tiles.maps.basable.com
+            # without the platform's gateway (README.md, step 5). Preview has
+            # no entry and keeps the platform's names.
+            - name: MAPS_URL_FOR_HOST
+              value: maps.basable.com=https://tiles.maps.basable.com
             - name: RUST_LOG
               value: info
             # A user-supplied secret (a provider's API key, a webhook's

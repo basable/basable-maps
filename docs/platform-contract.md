@@ -92,7 +92,9 @@ platform's own statement of them is `get_system_prompt` for the project.
   print expires. The `render` nanoservice only reads. No ACL on any upload (the
   bucket decides what is public); no change to the buckets' policy, CORS or
   versioning (the platform owns them). Every object in the public bucket
-  is at `$S3_PUBLIC_URL/<key>`. Every public bucket answers a page on any
+  is at `$S3_PUBLIC_URL/<key>`, and live's also at
+  `https://tiles.maps.basable.com/<key>` once that name is attached to its
+  bucket (README.md, step 5). Every public bucket answers a page on any
   origin for reads, with `Range` admitted and `ETag`, `Content-Range`,
   `Accept-Ranges` and `Content-Length` exposed, which is what a browser's
   range read of a cell needs; the private bucket answers presigned requests

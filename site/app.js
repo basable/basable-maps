@@ -22,12 +22,14 @@ function say(text, error = false) {
   status.classList.toggle("error", error);
 }
 
-// The maps address: the config's, the URL's, or derived from this page's hostname.
+// The maps address: the URL's, the config's, the one the config names for
+// this page's hostname, or derived from that hostname.
 function mapsAddress() {
   const params = new URLSearchParams(location.search);
   const fromUrl = params.get("maps");
   if (fromUrl) return fromUrl.replace(/\/$/, "");
-  const configured = (window.BASABLE_MAPS && window.BASABLE_MAPS.maps) || "";
+  const config = window.BASABLE_MAPS || {};
+  const configured = config.maps || (config.named && config.named[location.hostname]) || "";
   if (configured) return configured.replace(/\/$/, "");
   const m = location.hostname.match(/^([^.]+)\.(preview|live)\.basable\.com$/);
   if (m) return `https://${m[1]}.public.s3.${m[2]}.basable.com`;
