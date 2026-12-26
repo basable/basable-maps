@@ -30,17 +30,27 @@ to pick with `runs-on`; the `container:` key is how a job builds on one.
 
 What follows from it:
 
-- **The container is bare.** The first step installs the C toolchain
-  (rules_rust links with it, the crates' build scripts compile with it:
-  FreeType for the glyphs; cmake is aws-lc-sys's fallback), zlib1g-dev
-  (`zlib.h` for the libpng that freetype-sys compiles beside FreeType: its
-  build script looks for it on the system only, which a Mac and the
-  platform's Ubuntu runner have and this container did not, so the first
-  run here failed at it on 2026-12-26; only the glyph tool links it, and
-  no image does), git (without it `actions/checkout`
-  downloads an archive with no history), zstd (the cache entries' format),
-  curl and jq, kustomize and helm, and on GitHub gh. The VM's preinstalled
-  tools are not visible from inside.
+- **The container is bare.** The first step installs git (without it
+  `actions/checkout` downloads an archive with no history). After the
+  checkout, `.basable/toolchain.sh` installs what the build needs from the
+  machine: the C toolchain (rules_rust links with it, the crates' build
+  scripts compile with it: FreeType for the glyphs; cmake is aws-lc-sys's
+  fallback), zlib1g-dev (`zlib.h` for the libpng that freetype-sys compiles
+  beside FreeType: its build script looks for it on the system only, which
+  a Mac and the platform's Ubuntu runner have and this container did not,
+  so the first run here failed at it on 2026-12-26; only the glyph tool
+  links it, and no image does), python3, zstd (the cache entries' format),
+  curl and jq, and bazelisk. The step then adds what only this workflow
+  uses: kustomize and helm, and gh. The VM's preinstalled tools are not
+  visible from inside. A crate that needs a system library gets its `-dev`
+  package in `.basable/toolchain.sh` and nowhere else: the verified build
+  installs from the same list.
+- **The verified build runs in this workflow's image.**
+  `.basable/verify.sh` names it (`# basable-container:`, the image of the
+  `container:` key; keep the two the same), and the platform's builder runs
+  the script inside it with Docker once the platform carries that change
+  (written 2026-12-26). Until then, and on a runner without Docker, the
+  script runs on the runner itself, as before.
 - **The Postgres service is `postgres`, not `localhost`.** A job container
   reaches a service by its name on the job's network; no port mapping.
 - **The registry login writes `~/.docker/config.json` itself.** There is
@@ -97,15 +107,15 @@ a Dockerfile step: the images are `oci_image` targets.
   there would compile the whole graph twice.
 - **The two share the repository cache only.** The builder runs
   `.basable/verify.sh` with `--config=ci` (from the runner's `~/.bazelrc`;
-  on a laptop the script builds in the default configuration) on the VM,
-  not in a job container. A download is the same bytes whatever builds, so
-  this workflow restores the builder's `basable-builder-repo-` entries as
-  a fallback. Its disk-cache entries never hit here: the toolchain is an
-  input of every action (rules_rust links the process wrapper every rustc
-  runs through), so an action linked on Ubuntu has another key than the
-  same action in the Debian container. Each branch therefore keeps its own
-  last `disk-cache-` entry (the cleanup above), and only the first build
-  on a branch is cold.
+  on a laptop the script builds in the default configuration). A download
+  is the same bytes whatever builds, so this workflow restores the
+  builder's `basable-builder-repo-` entries as a fallback. It does not
+  restore the builder's disk cache: the toolchain is an input of every
+  action (rules_rust links the process wrapper every rustc runs through),
+  so an entry from a builder that ran on the VM has another key than the
+  same action in the Debian container and would be downloaded for nothing.
+  Each branch therefore keeps its own last `disk-cache-` entry (the
+  cleanup above), and only the first build on a branch is cold.
 
 ## Cold and warm
 
