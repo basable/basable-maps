@@ -42,10 +42,13 @@ def image(name, binary, base, exposed_ports = [], repositories = [], user = "655
         user: numeric user the container runs as.
         extra_tars: additional layers.
     """
+    # `files` names the binary's path in the layer outright. `remap_paths`
+    # did not: a binary named otherwise than the image kept its own name,
+    # and the entrypoint below named a file that was not there (the tool's
+    # image, whose first Job on preview could not start, 2026-12-26).
     pkg_tar(
         name = "{}_tar".format(name),
-        srcs = [binary],
-        remap_paths = {binary.lstrip(":"): name},
+        files = {binary: name},
     )
     oci_image(
         name = "{}_image".format(name),
