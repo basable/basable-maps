@@ -50,7 +50,9 @@ spec:
                 name: object-storage
           env:
             # Which environment this is: the platform fills the hostname
-            # in, and a preview host names itself.
+            # in, and a preview's is a name under basable.dev (under
+            # preview.basable.com before 2026-12-29). The tool reads any
+            # other name as live (`is_preview_host` in tool/src/main.rs).
             - name: PUBLIC_HOSTNAME
               value: TENANT_DOMAIN_PLACEHOLDER
           securityContext:

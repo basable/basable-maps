@@ -145,7 +145,7 @@ mod tests {
     use super::public_address;
 
     const NAMED: &str = "maps.basable.com=https://tiles.maps.basable.com/";
-    const BUCKET: &str = "https://one-two-three.public.s3.live.basable.com/";
+    const BUCKET: &str = "https://one-two-three.public.s3.basable.live/";
 
     #[test]
     fn a_named_host_reads_the_buckets_own_address() {
@@ -156,9 +156,9 @@ mod tests {
 
     #[test]
     fn any_other_host_keeps_the_platforms_name_for_the_bucket() {
-        let bucket = "https://one-two-three.public.s3.live.basable.com";
-        assert_eq!(public_address("https://one-two-three.live.basable.com", NAMED, BUCKET), bucket);
-        assert_eq!(public_address("https://one-two-three.preview.basable.com", NAMED, BUCKET), bucket);
+        let bucket = "https://one-two-three.public.s3.basable.live";
+        assert_eq!(public_address("https://one-two-three.basable.live", NAMED, BUCKET), bucket);
+        assert_eq!(public_address("https://one-two-three.basable.dev", NAMED, BUCKET), bucket);
         assert_eq!(public_address("https://maps.basable.com", "", BUCKET), bucket);
         assert_eq!(public_address("https://maps.basable.com", "maps.basable.com=", BUCKET), bucket);
         assert_eq!(public_address("", "=https://x.example", BUCKET), bucket);

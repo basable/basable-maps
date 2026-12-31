@@ -31,8 +31,22 @@ function mapsAddress() {
   const config = window.BASABLE_MAPS || {};
   const configured = config.maps || (config.named && config.named[location.hostname]) || "";
   if (configured) return configured.replace(/\/$/, "");
-  const m = location.hostname.match(/^([^.]+)\.(preview|live)\.basable\.com$/);
-  if (m) return `https://${m[1]}.public.s3.${m[2]}.basable.com`;
+  return derivedMapsAddress(location.hostname);
+}
+
+// The public bucket of the environment that answers at `hostname`, as the
+// platform names the two: `<name>.basable.dev` (preview) and
+// `<name>.basable.live` (live) read `<name>.public.s3.<that domain>`. Before
+// 2026-12-29 the pair was `<name>.<environment>.basable.com` and
+// `<name>.public.s3.<environment>.basable.com`, which an environment that
+// has slept since then keeps until it is deployed again. `null` for any
+// other name: such a page says where its map is in config.js.
+function derivedMapsAddress(hostname) {
+  const host = hostname.toLowerCase();
+  const now = host.match(/^([^.]+)\.(basable\.(?:dev|live))$/);
+  if (now) return `https://${now[1]}.public.s3.${now[2]}`;
+  const before = host.match(/^([^.]+)\.(preview|live)\.basable\.com$/);
+  if (before) return `https://${before[1]}.public.s3.${before[2]}.basable.com`;
   return null;
 }
 

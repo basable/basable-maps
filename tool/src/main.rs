@@ -21,7 +21,8 @@
 //!
 //! `run` is one publish: the assets, mirror, cut, manifest, publish,
 //! prune. With no build it takes the newest one the builds host has. On a
-//! preview host (PUBLIC_HOSTNAME, filled in by the platform) it limits
+//! preview host (PUBLIC_HOSTNAME, filled in by the platform: a name under
+//! `basable.dev`, or under `preview.basable.com` before 2026-12-29) it limits
 //! itself to the Netherlands straight from the builds host, no mirror,
 //! unless --bbox or --shards say otherwise. `--deploy` is what the Job in
 //! k8s/ runs on every deploy: the same on preview; on live nothing, since
@@ -51,6 +52,21 @@ const BUILDS_URL: &str = "https://build.protomaps.com";
 
 /// What preview publishes: the Netherlands, four zoom-6 tiles.
 const PREVIEW_BBOX: &str = "3.3,50.7,7.3,53.6";
+
+/// Whether `host` is a preview environment's hostname, as the platform
+/// names one: `<words>.basable.dev` since 2026-12-29, and
+/// `<words>.preview.basable.com` before it, which an environment that has
+/// slept since then keeps until it is deployed again. Preview has no name
+/// of its own (README.md, step 5), so these two are every preview host.
+///
+/// A host this does not know is live, and on live the CronJob cuts the
+/// planet. So when the platform names its previews differently, this is
+/// the line to change first: the old test, a `.preview.` anywhere in the
+/// name, read the new preview name as live.
+fn is_preview_host(host: &str) -> bool {
+    let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    host.ends_with(".basable.dev") || host.ends_with(".preview.basable.com")
+}
 
 struct Args {
     command: String,
@@ -198,7 +214,7 @@ async fn run(args: impl Iterator<Item = String>) -> Result<(), BoxError> {
             // host, every time; live publishes the planet from its mirror,
             // monthly, and nothing at deploy.
             let host = std::env::var("PUBLIC_HOSTNAME").unwrap_or_default();
-            let preview = host.contains(".preview.");
+            let preview = is_preview_host(&host);
             if args.flags.contains_key("deploy") && !preview {
                 println!("run --deploy on {host:?}: not a preview host, so nothing to do here; the CronJob publishes the planet");
                 return Ok(());
@@ -329,6 +345,22 @@ mod tests {
         assert_eq!(civil(0), "19700101");
         assert_eq!(civil(20_763), "20261106");
         assert_eq!(civil(days_since_epoch(1_762_473_600)), "20251107");
+    }
+
+    #[test]
+    fn a_preview_host_is_told_by_its_domain() {
+        // The platform's names for a preview, new and old.
+        assert!(is_preview_host("abandon-above-tray.basable.dev"));
+        assert!(is_preview_host("Abandon-Above-Tray.Basable.Dev."));
+        assert!(is_preview_host("abandon-above-tray.preview.basable.com"));
+        // Live's, new and old, and the name of its own.
+        assert!(!is_preview_host("abandon-above-tray.basable.live"));
+        assert!(!is_preview_host("abandon-above-tray.live.basable.com"));
+        assert!(!is_preview_host("maps.basable.com"));
+        // Not a name under the preview domain, and no name at all.
+        assert!(!is_preview_host("basable.dev"));
+        assert!(!is_preview_host("preview.example.com"));
+        assert!(!is_preview_host(""));
     }
 
     #[test]

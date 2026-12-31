@@ -364,7 +364,12 @@ What waits on a person, in order:
    and the deploy's Job cuts the Netherlands from the builds host into
    preview's public bucket (a few GiB; one of its four shards is 2 GiB) and uploads the
    fonts, icons, looks and regions. The site at the preview hostname should then draw
-   the Netherlands from `world` and Amsterdam from its cell. This is spike S4
+   the Netherlands from `world` and Amsterdam from its cell. The platform
+   names a preview `<words>.basable.dev` and its public bucket
+   `<words>.public.s3.basable.dev`, and live the same under `basable.live`
+   (since 2026-12-29; before it both stood under `basable.com`, with the
+   environment as a label). The tool tells preview from live by that name
+   and the site finds its bucket by it, so both know the two shapes. This is spike S4
    (range reads through the platform's hostname from a browser) and S5 (the
    Job within a tenant's limits); `docs/publishing.md` says what to check.
 4. **Live.** `promote_to_live`. The deploy's Job does nothing on live. Start
