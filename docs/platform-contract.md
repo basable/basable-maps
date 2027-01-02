@@ -16,8 +16,8 @@ platform's own statement of them is `get_system_prompt` for the project.
   API is one Deployment (`k8s/app/`) over one CNPG Postgres
   (`k8s/postgres/`), with its migrations as a Job (`k8s/dbmate/`), a
   Service and an HTTPRoute for `/api/`. The publishing tool stays what it
-  was: a Job on every deploy (`k8s/job.yaml`) and a monthly CronJob
-  (`k8s/cronjob.yaml`). The tiles are still served by the bucket and by no
+  was: a Job on every deploy (`k8s/job.yaml`) and a nightly CronJob
+  (`k8s/cronjob.yaml`) that publishes once a month. The tiles are still served by the bucket and by no
   process; the API draws images from them. No login.
 - **The route sends `/api/...` to the app with the prefix on it**, and a
   Connect router knows a procedure by its bare path. The app therefore
@@ -166,7 +166,7 @@ What each pod asks for:
 | app, the rolling update's surge pod | wave 1 of a deploy | 300m | 1000m | 1536Mi |
 | dbmate Job (`k8s/dbmate/job.yaml`) | wave 0 of a deploy | 50m | 250m | 64Mi |
 | publish Job (`k8s/job.yaml`) | wave 0 of a deploy | 500m | 1000m | 1024Mi |
-| publish-monthly (`k8s/cronjob.yaml`) | the first of the month; minutes on preview, hours on live | 500m | 1000m | 1024Mi |
+| publish-monthly (`k8s/cronjob.yaml`) | every night at 03:00 UTC, for a minute; when it publishes (once a month), minutes on preview and hours on live | 500m | 1000m | 1024Mi |
 
 What runs together:
 
@@ -196,8 +196,10 @@ What this sizing gave up, and what to do when the environment grows:
   The quota refuses the pod that would cross it: the deploy's publish Job
   gets no pod until the monthly run ends, and the deploy fails if that Job's
   two-hour deadline passes first. On preview the monthly run is minutes. On
-  live it is hours, on the first of the month from 03:00 UTC: promote
-  before it or after it. This is how the quota is expected to behave, not
+  live it is hours, from 03:00 UTC on the first night the builds host has
+  a build of a new month (the 2nd, as a rule), and again on the nights
+  after it if it failed: promote before it or after it. The other nights
+  the pod is there for a minute. This is how the quota is expected to behave, not
   something a deploy has shown yet.
 - Raising the environment to 3000m and 6Gi in `.basable/config.yaml` fits
   every state above, a deploy during the monthly publish included (4500m

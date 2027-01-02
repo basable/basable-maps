@@ -1,8 +1,31 @@
 # Publishing
 
 One run of `basable-maps-tool run`, which the CronJob (`k8s/cronjob.yaml`)
-starts monthly and the deploy Job (`k8s/job.yaml`) starts on every deploy
-with `--deploy`.
+starts every night and the deploy Job (`k8s/job.yaml`) starts on every
+deploy with `--deploy`.
+
+The nightly run publishes about once a month. It uploads the assets, then
+decides (`tool/src/plan.rs`):
+
+- A build whose whole copy is in the private bucket and which is newer
+  than the current build was mirrored by an earlier run and not published
+  (`prune`, the last step, deletes every copy). The run goes on with that
+  build, without asking the builds host: the host has a new build every
+  day, and a run that took the newest each time it was started again would
+  begin the mirror and the cut anew.
+- Otherwise it looks up the newest build. If the current build is of the
+  same month, there is nothing to publish and the run ends. If not, or if
+  nothing is published yet, it publishes the newest build.
+
+So a publish that fails is taken up again by the Job's retries and, when
+those are used up, by the next night, until it is done. The first planet
+run (2027-01-01) showed why: the tool kept every leaf directory of the
+build it had read, grew to the pod's 1 GiB after a third of the world and
+was killed, four times, the second time on a newer build than the first.
+The leaf directories kept are bounded now (`LEAF_CACHE_ENTRIES` in
+`tool/src/archive.rs`). The run's memory is the thing to look at on the
+first night of a month: `container_memory_working_set` of the
+`publish-monthly` pod should stay flat through the cut, not climb.
 
 ## The steps
 
@@ -20,7 +43,8 @@ with `--deploy`.
    archive whose run died before its pointer goes with the next run.
 2. **The build**: the newest `YYYYMMDD.pmtiles` at `BUILDS_URL`, found by a
    HEAD for today and the days before it, a fortnight at most; `--build`
-   names one instead.
+   names one instead. The nightly run takes an unfinished build before it,
+   as said above.
 3. **The mirror** (`mirror`): the build copied into the private bucket as
    one object under `mirror/<build>.pmtiles`, in 64 MiB parts, each read by
    range from the builds host and uploaded as a part. The upload id and the

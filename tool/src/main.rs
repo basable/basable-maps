@@ -41,6 +41,7 @@ use basable_maps_tool::draw::{Drawing, draw, parse_markers, read_fonts, read_ico
 use basable_maps_tool::manifest::write_manifest;
 use basable_maps_tool::measure::{Place, measure, spike_places};
 use basable_maps_tool::mirror::{PART_SIZE, mirror, mirror_key};
+use basable_maps_tool::plan::{current_build, same_month, unfinished};
 use basable_maps_tool::prune::prune;
 use basable_maps_tool::publish::publish;
 use basable_maps_tool::BoxError;
@@ -211,8 +212,12 @@ async fn run(args: impl Iterator<Item = String>) -> Result<(), BoxError> {
             let mut args = args;
             // The environment, from the hostname the platform fills in: a
             // preview publishes the Netherlands straight from the builds
-            // host, every time; live publishes the planet from its mirror,
-            // monthly, and nothing at deploy.
+            // host; live publishes the planet from its mirror, and nothing
+            // at deploy. `--deploy` publishes the newest build every time
+            // (on preview); without it this is the CronJob's nightly run,
+            // which goes on with a build an earlier run left unfinished,
+            // and otherwise publishes the newest build only when it is of
+            // a later month than the current one (src/plan.rs).
             let host = std::env::var("PUBLIC_HOSTNAME").unwrap_or_default();
             let preview = is_preview_host(&host);
             if args.flags.contains_key("deploy") && !preview {
@@ -228,15 +233,40 @@ async fn run(args: impl Iterator<Item = String>) -> Result<(), BoxError> {
             if let Some(dir) = args.flags.get("assets") {
                 upload(&*buckets.public, std::path::Path::new(dir)).await?;
             }
+            let scheduled = !args.flags.contains_key("deploy");
+            let no_mirror = args.flags.contains_key("no-mirror");
+            // Whether the build's whole copy is known to be in the private
+            // bucket already, so the builds host is not asked for it.
+            let mut mirrored = false;
             let build = match build {
                 Some(b) => b,
-                None => latest_build(&builds_url).await?,
+                None => {
+                    let current = if scheduled { current_build(&*buckets.public).await? } else { None };
+                    let left = if scheduled && !no_mirror { unfinished(&*buckets.private, current.as_deref()).await? } else { None };
+                    match left {
+                        Some(b) => {
+                            println!("build {b}: an earlier run mirrored it and did not publish it, so this run goes on with it");
+                            mirrored = true;
+                            b
+                        }
+                        None => {
+                            let latest = latest_build(&builds_url).await?;
+                            if let Some(current) = current.filter(|c| same_month(c, &latest)) {
+                                println!("current build {current} is of the same month as the newest, {latest}: nothing to publish");
+                                return Ok(());
+                            }
+                            latest
+                        }
+                    }
+                }
             };
             let url = build_url(&builds_url, &build);
-            let (store, path): (Arc<dyn ObjectStore>, Path) = if args.flags.contains_key("no-mirror") {
+            let (store, path): (Arc<dyn ObjectStore>, Path) = if no_mirror {
                 // Preview's few cells straight from the host: a mirror of
                 // 130 GiB for a handful of cells is the wrong trade.
                 http_source(&url)?
+            } else if mirrored {
+                (Arc::clone(&buckets.private) as Arc<dyn ObjectStore>, Path::from(mirror_key(&build)))
             } else {
                 let (http, path) = http_source(&url)?;
                 let key = mirror_key(&build);

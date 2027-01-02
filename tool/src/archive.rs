@@ -179,14 +179,62 @@ pub struct Traffic {
     pub bytes: u64,
 }
 
+/// How many entries of leaf directories an archive keeps decoded. A planet
+/// build has hundreds of millions of entries in a few thousand leaves, and
+/// an entry is 24 bytes here: kept as they were touched, with no bound,
+/// they were what grew the first planet cut to its pod's 1 GiB after a
+/// third of the world, four times over (2027-01-01). Two million entries
+/// are 48 MiB, and hold the leaves a shard's cells share many times over,
+/// since tile ids run along a curve and neighbours sit in the same leaves.
+pub const LEAF_CACHE_ENTRIES: usize = 2_000_000;
+
+/// The leaf directories kept decoded, the least recently read dropped
+/// first once they hold more than `budget` entries. The leaf just read
+/// always stays, whatever its size: the caller is holding it anyway.
+struct Leaves {
+    kept: HashMap<u64, (Arc<Vec<Entry>>, u64)>,
+    entries: usize,
+    budget: usize,
+    clock: u64,
+}
+
+impl Leaves {
+    fn new(budget: usize) -> Leaves {
+        Leaves { kept: HashMap::new(), entries: 0, budget, clock: 0 }
+    }
+
+    fn get(&mut self, offset: u64) -> Option<Arc<Vec<Entry>>> {
+        self.clock += 1;
+        let (leaf, read) = self.kept.get_mut(&offset)?;
+        *read = self.clock;
+        Some(Arc::clone(leaf))
+    }
+
+    fn insert(&mut self, offset: u64, leaf: Arc<Vec<Entry>>) {
+        self.clock += 1;
+        self.entries += leaf.len();
+        if let Some((old, _)) = self.kept.insert(offset, (leaf, self.clock)) {
+            self.entries -= old.len();
+        }
+        while self.entries > self.budget {
+            let oldest = self.kept.iter().filter(|(at, _)| **at != offset).min_by_key(|(_, (_, read))| *read).map(|(at, _)| *at);
+            let Some(oldest) = oldest else { break };
+            if let Some((gone, _)) = self.kept.remove(&oldest) {
+                self.entries -= gone.len();
+            }
+        }
+    }
+}
+
 /// An archive in an object store, its header and root directory read once,
-/// its leaf directories kept as they are touched.
+/// its leaf directories kept as they are touched, up to
+/// `LEAF_CACHE_ENTRIES`.
 pub struct Archive {
     store: Arc<dyn ObjectStore>,
     path: Path,
     pub header: Header,
     root: Vec<Entry>,
-    leaves: Mutex<HashMap<u64, Arc<Vec<Entry>>>>,
+    leaves: Mutex<Leaves>,
     traffic: Mutex<Traffic>,
 }
 
@@ -208,7 +256,7 @@ impl Archive {
             header.internal_compression,
             &head[header.root_offset as usize..root_end as usize],
         )?)?;
-        Ok(Archive { store, path, header, root, leaves: Mutex::new(HashMap::new()), traffic })
+        Ok(Archive { store, path, header, root, leaves: Mutex::new(Leaves::new(LEAF_CACHE_ENTRIES)), traffic })
     }
 
     pub fn traffic(&self) -> Traffic {
@@ -238,8 +286,8 @@ impl Archive {
     }
 
     async fn leaf(&self, offset: u64, length: u32) -> Result<Arc<Vec<Entry>>, BoxError> {
-        if let Some(leaf) = self.leaves.lock().expect("leaves").get(&offset) {
-            return Ok(Arc::clone(leaf));
+        if let Some(leaf) = self.leaves.lock().expect("leaves").get(offset) {
+            return Ok(leaf);
         }
         let raw = self.read(self.header.leaf_offset + offset, u64::from(length)).await?;
         let leaf = Arc::new(parse_directory(&decompress(self.header.internal_compression, &raw)?)?);
@@ -334,6 +382,53 @@ mod tests {
         assert_eq!(entries[2], Entry { tile_id: 12, run_length: 0, length: 20, offset: 10 });
         assert!(entries[2].is_leaf());
         assert_eq!(entries[1].last_id(), 6);
+    }
+
+    fn leaf_of(entries: usize) -> Arc<Vec<Entry>> {
+        Arc::new(vec![Entry { tile_id: 0, run_length: 1, length: 1, offset: 0 }; entries])
+    }
+
+    #[test]
+    fn the_leaves_kept_stay_under_their_budget() {
+        let mut leaves = Leaves::new(10);
+        // A walk over far more leaves than the budget holds, as a planet
+        // cut is: what is kept never passes the budget.
+        for offset in 0..1_000u64 {
+            leaves.insert(offset, leaf_of(4));
+            assert!(leaves.entries <= 10, "{} entries kept after leaf {offset}", leaves.entries);
+            assert_eq!(leaves.entries, leaves.kept.values().map(|(l, _)| l.len()).sum::<usize>());
+        }
+        assert_eq!(leaves.kept.len(), 2);
+        assert!(leaves.get(999).is_some() && leaves.get(998).is_some());
+        assert!(leaves.get(0).is_none());
+    }
+
+    #[test]
+    fn the_leaf_read_longest_ago_goes_first() {
+        let mut leaves = Leaves::new(10);
+        leaves.insert(1, leaf_of(4));
+        leaves.insert(2, leaf_of(4));
+        // 1 is read again, so 2 is the older of the two when 3 needs room.
+        assert!(leaves.get(1).is_some());
+        leaves.insert(3, leaf_of(4));
+        assert!(leaves.get(2).is_none());
+        assert!(leaves.get(1).is_some() && leaves.get(3).is_some());
+    }
+
+    #[test]
+    fn a_leaf_larger_than_the_budget_is_kept_alone() {
+        let mut leaves = Leaves::new(10);
+        leaves.insert(1, leaf_of(4));
+        leaves.insert(2, leaf_of(50));
+        assert!(leaves.get(1).is_none());
+        assert_eq!(leaves.get(2).map(|l| l.len()), Some(50));
+        // The next one takes its place.
+        leaves.insert(3, leaf_of(4));
+        assert!(leaves.get(2).is_none());
+        assert_eq!(leaves.entries, 4);
+        // The same leaf put twice is counted once.
+        leaves.insert(3, leaf_of(4));
+        assert_eq!(leaves.entries, 4);
     }
 
     #[test]

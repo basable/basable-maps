@@ -1,10 +1,20 @@
-# The monthly publish: `run` takes the newest planet build, uploads the
-# assets, mirrors the build into the private bucket, cuts world and every
-# cell into the public one, writes the manifest, moves current.json last
-# and prunes every build but the current and the previous. On a preview
-# host `run` limits itself to the Netherlands without a mirror, as the
-# deploy Job does. Resumable: a run that died continues from the parts and
-# cells that are there, so the Job may retry.
+# The scheduled publish: `run`, every night. Most nights it uploads the
+# assets and stops, because the current build is of the same month as the
+# newest planet build. The first night it is not (and the first night
+# after this is deployed with nothing published), it takes the newest
+# build, mirrors it into the private bucket, cuts world and every cell
+# into the public one, writes the manifest, moves current.json last and
+# prunes every build but the current and the previous. On a preview host
+# `run` limits itself to the Netherlands without a mirror, as the deploy
+# Job does.
+#
+# Nightly and not monthly, under the name it was given as a monthly job,
+# because a run that fails must be started again without anybody's hand:
+# the first planet run (2027-01-01) used up its retries, and on a monthly
+# schedule live would have had no map until February. A run goes on where
+# the last one stopped: the build an earlier run mirrored and did not
+# publish is taken before the newest (tool/src/plan.rs), and the parts and
+# cells that are there are not made again.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -12,8 +22,9 @@ metadata:
   annotations:
     basable.com/apply-wave: "0"
 spec:
-  # 03:00 UTC on the first of the month.
-  schedule: "0 3 1 * *"
+  # 03:00 UTC every night; a run still going the next night keeps the
+  # next one from starting (Forbid).
+  schedule: "0 3 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3

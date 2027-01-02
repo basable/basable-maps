@@ -12,6 +12,7 @@ pub mod draw;
 pub mod manifest;
 pub mod measure;
 pub mod mirror;
+pub mod plan;
 pub mod prune;
 pub mod publish;
 

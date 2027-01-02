@@ -44,7 +44,7 @@ Draws a look and a view into pixels from the tiles in the bucket. Owns nothing.
 
 - `app/`: the binary, `replicas: 1` (the frameworks are safe on several; the environment's memory has room for one pod of the size drawing needs), every nanoservice in it.
 - `site/`: the page, MapLibre and the crate's wasm build, assembled by `//site:dist`, uploaded by the workflow as the `static` artifact and served at `/` from the environment's public bucket (no image, no pod).
-- `tool/`: the publishing tool, its own image, run as a Job on every deploy (`k8s/job.yaml`) and as a monthly CronJob (`k8s/cronjob.yaml`). It fills the bucket the `render` nanoservice reads; the two never call each other.
+- `tool/`: the publishing tool, its own image, run as a Job on every deploy (`k8s/job.yaml`) and as a nightly CronJob that publishes once a month (`k8s/cronjob.yaml`). It fills the bucket the `render` nanoservice reads; the two never call each other.
 - `k8s/postgres/`: one CNPG cluster, 1 instance(s), a schema and a role per stateful nanoservice (`nano_print`).
 - `k8s/network.yaml`: a NetworkPolicy per workload for every connection between the pods above, on both sides (the environment refuses the rest); a pod you add gets its rules here.
 - `k8s/httproute.yaml`: `/api/` → app; `/` is the platform's own route to the bucket, never claimed here.

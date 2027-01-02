@@ -372,13 +372,17 @@ What waits on a person, in order:
    and the site finds its bucket by it, so both know the two shapes. This is spike S4
    (range reads through the platform's hostname from a browser) and S5 (the
    Job within a tenant's limits); `docs/publishing.md` says what to check.
-4. **Live.** `promote_to_live`. The deploy's Job does nothing on live. Start
-   the first publish by hand from the CronJob, in the live cluster:
+4. **Live.** `promote_to_live`. The deploy's Job does nothing on live. The
+   CronJob starts every night at 03:00 UTC and publishes when nothing is
+   published yet, when an earlier run left a build unfinished, or when the
+   newest build is of a later month than the current one
+   (`docs/publishing.md`). So the first publish starts by itself the night
+   after the first deploy; to start it sooner, in the live cluster:
    `kubectl create job --from=cronjob/publish-monthly publish-first`. It
    mirrors the newest build (130 GiB) into the private bucket, cuts the
    planet (hours; the plan's §5 estimates it from preview's run), writes the
    manifest, moves the pointer and prunes. A Job that dies continues where it
-   was when it is started again.
+   was when it is started again, on the build it had.
 5. **The address.** Live answers at two names of its own, which is what an
    app builds in (decided 2026-12-26; preview keeps the platform's names):
    `maps.basable.com` for the site and `/api/`, and

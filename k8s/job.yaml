@@ -4,7 +4,7 @@
 # host it uploads the assets and cuts the Netherlands from the builds host
 # (no mirror) so the tool, the manifest and the site are tested on real
 # files on every push; on live it does nothing, since the planet is the
-# CronJob's and the first publish is started by hand (README.md). The
+# CronJob's, whose nightly run also makes the first publish (README.md). The
 # plain name makes a changed image re-run it: the platform replaces an
 # immutable Job.
 #
